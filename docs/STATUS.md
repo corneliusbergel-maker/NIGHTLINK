@@ -11,7 +11,7 @@
 | 3 | Mod-Menü Singleplayer | ⏳ |
 | 4 | netbridge + Lobby | ⏳ |
 | 5 | Free-Roam-Sync | ⏳ |
-| 6 | Story-Koop (experimentell) | ⏳ |
+| 6 | Story-Koop (experimentell) | ⏳ Bauplan fertig: `docs/STORY_COOP.md` (Stufen 6a–6e, Quest-Testliste) |
 | 7 | Feinschliff | ⏳ |
 
 ## Phase 0 – Ergebnisse

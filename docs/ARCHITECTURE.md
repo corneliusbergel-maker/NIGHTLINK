@@ -231,7 +231,7 @@ Schalter wie PvP: Der Host stellt ihn beim Erstellen der Lobby ein und kann ihn 
 | Fahrzeuge + Beifahrer + Schießen aus dem Auto | 🟠 **teilweise** | Fahrzeug-Sync (Position/Velocity) ja. Puppet als Insasse über Mount-System ist möglich, aber fehleranfällig. |
 | Zeit/Wetter für alle | ✅ machbar | `TimeSystem`, Codeware `WeatherSystem.SetWeather`. |
 | PvP-Schaden | 🟡 machbar | Treffer auf Puppet → Host → Ziel-Client zieht HP ab. |
-| **Story-Koop** | 🔴 **experimentell, nur Teilergebnisse** | Wie im Master-Prompt beschrieben: Quest-Facts spiegeln, Teleport nach Szenen, Zuschauermodus. Cutscenes/Dialoge werden **nicht** synchron für alle. |
+| **Story-Koop** (Bauplan: `docs/STORY_COOP.md`) | 🔴 **experimentell, nur Teilergebnisse** | Wie im Master-Prompt beschrieben: Quest-Facts spiegeln, Teleport nach Szenen, Zuschauermodus. Cutscenes/Dialoge werden **nicht** synchron für alle. |
 | Xbox-Version | ⛔ **nicht möglich** | siehe 2.1 |
 | Ältere Patches (2.31 sofort, weitere 2.x per Profil) | 🟡 **machbar** | Ältere Framework-Versionen je Profil, siehe §3.8 |
 | Versions-Mix im Free Roam (z. B. 2.31 + 2.5) | 🟠 **machbar mit Abstrichen** | Gemeinsamer Inhaltsstand, Ersatz für fehlende Inhalte. Story-Koop nur mit gleicher Version. |
