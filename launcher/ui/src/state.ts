@@ -14,6 +14,7 @@ export interface Settings {
   autoScan: boolean;        // beim Start automatisch alle Laufwerke durchsuchen
   scanRemovable: boolean;   // USB-Sticks / externe Platten einbeziehen
   scanNetwork: boolean;     // Netzlaufwerke einbeziehen (langsam)
+  goreOptOut: boolean;      // Ultra-Gore bei mir nie anzeigen, auch wenn der Host es anschaltet
 }
 
 /** Zustand der PC-weiten Suche (läuft im Hintergrund, auf jedem Screen sichtbar). */
@@ -37,7 +38,7 @@ function loadSettings(): Settings {
   const def: Settings = {
     lang: "de", accent: "yellow", reduceFx: false, sound: true, volume: 0.5,
     scanlines: true, autoManifest: true, minimizeOnLaunch: true, gameArgs: "-skipStartScreen",
-    autoScan: true, scanRemovable: true, scanNetwork: false,
+    autoScan: true, scanRemovable: true, scanNetwork: false, goreOptOut: false,
   };
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);

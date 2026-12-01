@@ -41,7 +41,11 @@ export type InstallPhase = "download" | "backup" | "extract" | "verify" | "done"
 export type FriendStatus = "in-nl" | "online" | "ingame" | "away" | "offline";
 export interface Friend { steamId: string; name: string; status: FriendStatus; game?: string; hue: number; }
 
-export interface LobbyOptions { mode: "freeroam" | "story"; maxPlayers: number; pvp: boolean; rights: "host" | "trusted" | "all"; allowFun: boolean; }
+export interface LobbyOptions {
+  mode: "freeroam" | "story"; maxPlayers: number; pvp: boolean; rights: "host" | "trusted" | "all"; allowFun: boolean;
+  /** Ultra-Gore: erzwungene Zerstückelung + mehr Blut bei NPCs/Puppets. Host-Einstellung, wird an alle verteilt (nl_gore). */
+  gore: boolean;
+}
 export interface LobbyPlayer { steamId: string; name: string; role: "HOST" | "SPIELER"; ping: number | null; state: "connected" | "invited" | "joining"; self?: boolean; hue: number; }
 export interface Lobby { code: string; options: LobbyOptions; players: LobbyPlayer[]; isHost: boolean; }
 export interface Invite { id: string; from: Friend; code: string; mode: LobbyOptions["mode"]; }
@@ -83,6 +87,8 @@ export interface Bridge {
   kick(steamId: string): Promise<void>;
   joinLobby(codeOrInvite: string): Promise<Lobby>;
   leaveLobby(): Promise<void>;
+  /** Host ändert Lobby-Regeln live (z. B. PvP, Ultra-Gore). */
+  updateLobby(patch: Partial<LobbyOptions>): Promise<void>;
   onLobby(cb: (e: LobbyEvent) => void): void;
   launch(withLobby: boolean, onStep: (i: number, step: LaunchStep, state: "run" | "ok" | "err") => void): Promise<void>;
   getLogs(): LogLine[];

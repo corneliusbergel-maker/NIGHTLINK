@@ -274,3 +274,5 @@
 .dlg-hints { margin-top: 14px; font-size: 11.5px; line-height: 1.7; letter-spacing: .04em; color: var(--nl-text-mute); }
 .dlg-hints > div:first-child { letter-spacing: .16em; }
 .path-input { font-size: 15px; }
+.lh-toggle { border: 0; background: transparent; padding: 4px 8px; margin: -4px -8px; cursor: pointer; text-align: left; color: inherit; transition: background var(--t-hover); }
+.lh-toggle:hover { background: rgba(255, 255, 255, .05); }

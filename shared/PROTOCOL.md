@@ -10,6 +10,7 @@
   - `nl_game` = Exe-Dateiversion des Hosts, z. B. `3.0.88.46235`
   - `nl_mode` = `freeroam` | `story`
   - `nl_pvp` = `0` | `1`
+  - `nl_gore` = `0` | `1` (Ultra-Gore, Host-Regel, live änderbar)
   - `nl_max` = maximale Spielerzahl
 - Beitritt nur, wenn `nl_proto`, `nl_mod` (Major.Minor) und `nl_game` gleich sind. Sonst Meldung mit beiden Versionen.
 
@@ -43,6 +44,8 @@
 | 0x40 | FEATURE_EVENT | rel | beliebig→H→Ziel | Feature-ID, Ziel-Slot(s), Payload (msgpack) |
 | 0x41 | PERMISSIONS | rel | H→alle | Rechte-Bitmaske pro Slot |
 | 0x50 | DAMAGE | rel | Angreifer→H→Opfer | Opfer-Slot, Menge, Typ (nur wenn PvP an) |
+| 0x51 | DISMEMBER | rel | H→alle | Ziel (Slot oder Netz-ID), Körperteil (uint8), Wundtyp (uint8), Trefferposition. Nur bei `nl_gore=1`, damit alle denselben Körperteil fallen sehen |
+| 0x42 | LOBBY_RULES | rel | H→alle | geänderte Regeln (PvP, Ultra-Gore, Rechte) |
 | 0x60 | PING / 0x61 PONG | unrel | beidseitig | Zeitstempel |
 | 0x70 | QUEST_FACT | rel | H→alle | Story-Modus: Fact-Name-Hash, Wert |
 

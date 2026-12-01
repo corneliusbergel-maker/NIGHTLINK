@@ -151,6 +151,31 @@ CET-Overlay-Taste: Der Installer schreibt in `bin\x64\plugins\cyber_engine_tweak
 - **Delta-Kompression:** Pro Feld Bitmaske gegenüber dem zuletzt bestätigten Snapshot. Positionen quantisiert (1 cm), Rotation als Smallest-Three-Quaternion (32 bit).
 - Protokoll versioniert (`shared/PROTOCOL.md`). Max. 4 Spieler zum Start, intern bis 8 vorgesehen.
 
+### 3.7 Ultra-Gore (Nutzerwunsch vom 2026-12-01)
+
+Schalter wie PvP: Der Host stellt ihn beim Erstellen der Lobby ein und kann ihn live umschalten. Er wird an alle verteilt (`nl_gore`, `LOBBY_RULES`). Jeder Spieler kann Ultra-Gore **für sich ausblenden** (Einstellung „Ultra-Gore bei mir immer ausblenden“), denn es ist rein optisch. Im Singleplayer ist es ein normaler Menü-Schalter.
+
+**Recherche bestehender Mods (Stand 2026-12-01, nur Suchergebnisse; Nexus und Fachseiten sind aus der Cloud-Umgebung gesperrt):**
+
+| Mod | Was es macht | Nutzbar für uns? |
+|---|---|---|
+| **GoreRunner** (Cazanu, Nexus, Sept. 2025) | neue Gib-Effekte, mehr Blut, angelehnt an Edgerunners. Laut Berichten Steam/Epic/GOG | Läuft über Spieldateien (Archive), die beim Spielstart geladen werden. **Nicht zur Laufzeit an/aus schaltbar.** Lizenz/Permissions nicht prüfbar → **kein Code/Asset übernehmen**. Optional: Launcher erkennt, ob es installiert ist, und zeigt einen Hinweis. |
+| **Dismemberment Settings** (Nexus 12901) | Zerstückelungs-Chance und „Hit Dismemberment Factor“ für Grund- und Nahkampfwaffen per Regler einstellbar | Bestätigt, dass die Chance über Spielwerte steuerbar ist. **Nur die Idee** übernehmen, eigener Code. |
+| **2077 More Gore** (AK47OG) | hochauflösende Blut-Texturen | Texturen = fremde Assets → nicht übernehmen |
+| **BattleX** (manavortex, DarthMops) | Axt mit zusätzlicher Zerstückelung über Spiel-Granaten-/Limb-Removal-Effekte | Bestätigt, dass die Spiel-eigenen Effekte nutzbar sind. Nur Idee. |
+| Reduce Gore (Nexus 4675) | Gegenteil (weniger Gore) | — |
+
+**Unsere Umsetzung (eigener Code, zur Laufzeit schaltbar):**
+1. **Zerstückelungs-Chance auf Maximum:** Die zuständigen TweakDB-Werte (Chance/Hit-Faktor je Waffengruppe) werden in Phase 3 im Spiel ermittelt und per `TweakDB:SetFlat` umgeschaltet. Beim Ausschalten werden die Originalwerte zurückgeschrieben.
+2. **Erzwungene Zerstückelung bei Kills:** redscript-Hook auf den Tod von NPCs/Puppets. Er ruft die spieleigene Dismemberment-Funktion für das getroffene Körperteil auf, bei Explosionen für mehrere Teile.
+3. **Mehr Blut:** spieleigene Blut-VFX/Decals öfter und größer auslösen. Keine fremden Texturen.
+4. **Multiplayer:** Der Host bestimmt Körperteil und Wundtyp und schickt `DISMEMBER` an alle. So sehen alle dasselbe.
+
+**Grenzen (ehrlich):**
+- V selbst kann im Spiel nicht zerstückelt werden. Das gilt nur für NPCs und die Remote-Spieler-Puppets.
+- Der genaue Name der Dismemberment-Funktion und der TweakDB-Werte ist **noch nicht verifiziert**. Status 🟡, erster Test in Phase 3.
+- Mehr Effekte gleichzeitig kosten FPS. Deshalb gibt es eine Obergrenze pro Sekunde.
+
 ---
 
 ## 4. Was realistisch ist (ehrliche Einschätzung)

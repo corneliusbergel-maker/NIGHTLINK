@@ -305,7 +305,7 @@ export class MockBridge implements Bridge {
     this.log("INFO", "NETBRIDGE", "netbridge gestartet (AppID 480, PID 9932)");
     await sleep(700);
     this.lobby = { code: "NL-" + rnd4() + "-" + rnd4(), options: opts, players: [this.self()], isHost: true };
-    this.log("INFO", "NETBRIDGE", `Lobby erstellt ${this.lobby.code} (FriendsOnly, max ${opts.maxPlayers}, nl_proto=1)`);
+    this.log("INFO", "NETBRIDGE", `Lobby erstellt ${this.lobby.code} (FriendsOnly, max ${opts.maxPlayers}, nl_proto=1, nl_pvp=${opts.pvp ? 1 : 0}, nl_gore=${opts.gore ? 1 : 0})`);
     this.startPingSim();
     return structuredClone(this.lobby);
   }
@@ -358,7 +358,7 @@ export class MockBridge implements Bridge {
     const host = FRIENDS[0];
     this.lobby = {
       code: norm, isHost: false,
-      options: { mode: "freeroam", maxPlayers: 4, pvp: false, rights: "trusted", allowFun: true },
+      options: { mode: "freeroam", maxPlayers: 4, pvp: true, rights: "trusted", allowFun: true, gore: true },
       players: [
         { steamId: host.steamId, name: host.name, role: "HOST", ping: 42, state: "connected", hue: host.hue },
         { ...this.self(), role: "SPIELER", ping: 0 },
@@ -368,6 +368,14 @@ export class MockBridge implements Bridge {
     this.log("INFO", "NETBRIDGE", `Lobby beigetreten: ${norm}, Host ${host.name}, Versionen identisch`);
     this.startPingSim();
     return structuredClone(this.lobby);
+  }
+
+  async updateLobby(patch: Partial<LobbyOptions>) {
+    if (!this.lobby || !this.lobby.isHost) return;
+    this.lobby.options = { ...this.lobby.options, ...patch };
+    const parts = Object.entries(patch).map(([k, v]) => `nl_${k}=${v === true ? 1 : v === false ? 0 : v}`);
+    this.log("INFO", "NETBRIDGE", `SetLobbyData ${parts.join(" ")} → an alle Spieler verteilt`);
+    this.emit({ type: "update", lobby: structuredClone(this.lobby) });
   }
 
   async leaveLobby() {

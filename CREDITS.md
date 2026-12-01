@@ -31,6 +31,7 @@ Cyberpunk 2077 und alle zugehörigen Marken gehören CD PROJEKT S.A.
 | Native Settings UI | Keine Lizenzdatei |
 | Braindance Protocol | GPL-3.0, wir übernehmen nur Ideen, um die eigene Lizenz frei wählen zu können |
 | Simple Menu (Nexus) | Permissions nicht prüfbar |
+| GoreRunner (Cazanu), Dismemberment Settings (Nexus 12901), 2077 More Gore (AK47OG), BattleX (manavortex, DarthMops) | Idee für den Ultra-Gore-Schalter; Permissions nicht prüfbar, keine Assets/Code übernommen |
 | Design-Referenzen (CDPR-UI-Artists, GDC-Talk, UX-Kritiken) | Nur Inspiration, keine Assets |
 
 ## Lizenztexte

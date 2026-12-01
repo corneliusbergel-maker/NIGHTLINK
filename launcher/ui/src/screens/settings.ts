@@ -42,6 +42,8 @@ export function renderSettings(): HTMLElement {
         toggle("Kompatibilitäts-Manifest automatisch aktualisieren", s.autoManifest, (v) => saveSettings({ autoManifest: v }), "Lädt beim Start installer/dependencies.json aus dem GitHub-Repo"),
         toggle("Launcher nach Spielstart minimieren", s.minimizeOnLaunch, (v) => saveSettings({ minimizeOnLaunch: v })),
       ),
+      h("div", { class: "field" }, h("label", null, "Inhalt"),
+        toggle("Ultra-Gore bei mir immer ausblenden", s.goreOptOut, (v) => saveSettings({ goreOptOut: v }), "Gilt nur für dich, auch wenn der Lobby-Host Ultra-Gore anschaltet")),
       h("div", { class: "field" }, h("label", null, "Spielsuche"),
         h("div", { class: "stack", style: "gap:12px" },
           toggle("Beim Start alle Laufwerke durchsuchen", s.autoScan, (v) => saveSettings({ autoScan: v }), "Aus: Es wird nur gesucht, wenn kein Launcher eine nutzbare Installation kennt"),

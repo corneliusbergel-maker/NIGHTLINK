@@ -1,11 +1,13 @@
 // Screen 03 – Lobby: erstellen, beitreten, Steam-Freunde einladen, Spielerliste mit Ping.
 import { h, clear } from "../dom";
 import type { Friend, LobbyOptions, LobbyPlayer } from "../bridge";
-import { bridge, state, update, subscribe } from "../state";
+import { bridge, state, update, subscribe, saveSettings } from "../state";
 import { panel, button, chip, screenHead, toggle, slider, segmented, avatar, pingBars, icon } from "../ui";
 import { onLeave, navigate } from "../router";
 import { toast } from "../toast";
 import { burst } from "../fx";
+
+const GORE_TIP = "Treffer und Kills zerstückeln NPCs und Remote-Spieler deutlich häufiger, mit mehr Blut. Nur optisch, gilt für alle in der Lobby. Jeder Spieler kann es für sich ausblenden.";
 
 const STATUS_TXT: Record<Friend["status"], string> = {
   "in-nl": "IN NIGHTLINK", online: "ONLINE", ingame: "IM SPIEL", away: "ABWESEND", offline: "OFFLINE",
@@ -40,7 +42,7 @@ function setupView(): HTMLElement {
         h("div", { class: "row", style: "margin-top:16px" }, button("Erneut prüfen", { variant: "cyan", icon: "restore", onClick: () => toast("Steam", "Steam-Client weiterhin nicht gefunden (Prototyp-Szenario „Steam aus“).", "err") })),
       ], { cls: "danger" })));
   }
-  const opts: LobbyOptions = { mode: "freeroam", maxPlayers: 4, pvp: false, rights: "trusted", allowFun: true };
+  const opts: LobbyOptions = { mode: "freeroam", maxPlayers: 4, pvp: false, rights: "trusted", allowFun: true, gore: false };
   const maxHint = h("div", { class: "mono mute", style: "font-size:11.5px;margin-top:4px" }, "4 Spieler: empfohlen");
 
   const createBtn = button("Lobby erstellen", { variant: "primary lg", icon: "plus" });
@@ -69,6 +71,7 @@ function setupView(): HTMLElement {
         segmented([{ id: "host", label: "Host" }, { id: "trusted", label: "Freigabe" }, { id: "all", label: "Alle" }], opts.rights, (v) => { opts.rights = v; })),
       h("div", { class: "stack", style: "gap:12px" },
         toggle("PvP-Schaden zwischen Spielern", opts.pvp, (v) => { opts.pvp = v; }),
+        toggle("Ultra-Gore (Zerstückelung + mehr Blut)", opts.gore, (v) => { opts.gore = v; }, GORE_TIP),
         toggle("Spaß-Effekte von anderen auf mich zulassen", opts.allowFun, (v) => { opts.allowFun = v; }, "Jeder Spieler kann das für sich selbst ausschalten"),
       ),
       h("div", { class: "btn-wrap" }, createBtn),
@@ -178,7 +181,11 @@ function lobbyView(): HTMLElement {
       h("div", { class: "kv" },
         h("dt", null, "Menü an anderen"), h("dd", null, "Nur mit Freigabe"),
         h("dt", null, "Welt (Zeit/Wetter)"), h("dd", null, "Nur Host"),
-        h("dt", null, "Spaß-Effekte"), h("dd", null, toggle("auf mich zulassen", true, () => {}))),
+        h("dt", null, "PvP"), h("dd", null, l.options.pvp ? "An" : "Aus"),
+        h("dt", null, "Ultra-Gore"), h("dd", null, l.options.gore ? "An (vom Host)" : "Aus")),
+      h("div", { class: "stack", style: "gap:12px;margin-top:18px" },
+        toggle("Spaß-Effekte anderer auf mich zulassen", true, () => {}),
+        toggle("Ultra-Gore bei mir ausblenden", state.settings.goreOptOut, (v) => saveSettings({ goreOptOut: v }), "Nur für dich: Zerstückelung und Extra-Blut werden bei dir nicht angezeigt")),
     ])),
   );
 }
@@ -193,7 +200,9 @@ function updateSlots() {
     h("div", { class: "lh-sep" }),
     h("div", { class: "lh-item" }, h("span", { class: "lbl-sm" }, "MODUS"), h("b", null, l.options.mode === "freeroam" ? "FREE ROAM" : "STORY-KOOP")),
     h("div", { class: "lh-item" }, h("span", { class: "lbl-sm" }, "SPIELER"), h("b", { class: "num" }, `${l.players.filter((p) => p.state === "connected").length}/${l.options.maxPlayers}`)),
-    h("div", { class: "lh-item" }, h("span", { class: "lbl-sm" }, "PVP"), l.options.pvp ? chip("AN", "err") : chip("AUS", "ok")),
+    ruleItem("PVP", l.options.pvp, l.isHost, () => bridge.updateLobby({ pvp: !l.options.pvp })),
+    ruleItem("ULTRA-GORE", l.options.gore && !state.settings.goreOptOut, l.isHost, () => bridge.updateLobby({ gore: !l.options.gore }),
+      l.options.gore && state.settings.goreOptOut ? "Host hat Ultra-Gore an, bei dir ausgeblendet (Einstellungen)" : undefined),
     h("div", { class: "lh-item" }, h("span", { class: "lbl-sm" }, "VERSION"), h("b", { class: "num" }, "3.0.88 · NL 0.1.0")),
     h("span", { class: "grow" }),
     chip("P2P · STEAM RELAY", "info"),
@@ -206,6 +215,19 @@ function updateSlots() {
       h("span", { class: "mono mute" }, "FREIER SLOT"),
       l.isHost ? h("span", { class: "mono mute", style: "margin-left:auto;font-size:11px" }, "→ FREUND EINLADEN") : null));
   }
+}
+
+/** Regel im Lobby-Kopf. Für den Host klickbar (live umschalten), für Clients nur Anzeige. */
+function ruleItem(label: string, on: boolean, isHost: boolean, onToggle: () => void, tip?: string): HTMLElement {
+  const c = on ? chip("AN", "err") : chip("AUS", "ok");
+  const el = h(isHost ? "button" : "div", { class: `lh-item ${isHost ? "lh-toggle" : ""}`, type: isHost ? "button" : undefined,
+    "data-tip": tip ?? (isHost ? `${label} für alle umschalten` : "Vom Host festgelegt") },
+    h("span", { class: "lbl-sm" }, label), c);
+  if (isHost) el.addEventListener("click", () => {
+    onToggle();
+    toast("Lobby-Regel geändert", `${label} ist jetzt ${on ? "AUS" : "AN"} für alle Spieler.`, on ? "info" : "warn", 3500);
+  });
+  return el;
 }
 
 function playerSlot(p: LobbyPlayer, i: number, isHost: boolean): HTMLElement {

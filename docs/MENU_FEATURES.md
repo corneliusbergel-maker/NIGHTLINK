@@ -97,6 +97,7 @@ return {
 | 51 | Rechte vergeben | – | ja | Rechte-Tabelle beim Host, wird an alle verteilt | 🌐 |
 | 52 | Kicken | – | ja | netbridge: P2P-Session schließen + Lobby-Metadaten-Bann | 🌐 |
 | 53 | PvP an/aus | ALLE | ja | Lobby-Einstellung, Puppets ignorieren Treffer, wenn aus | 🌐 |
+| 53b | **Ultra-Gore an/aus** | ALLE | ja | Lobby-Regel wie PvP (Host schaltet live um, `nl_gore`). Jeder Spieler kann es für sich ausblenden. Umsetzung siehe `docs/ARCHITECTURE.md` §3.7. Im Singleplayer als SELBST-Schalter unter „Welt“ nutzbar. | 🟡 |
 | 54 | Party-Wegpunkt | ALLE | ja/Recht | Custom-Mappin bei allen | 🌐 |
 | 55 | Sammelpunkt-Signal | ALLE | Recht | Mappin + Ping-Sound (Spiel-Sound-Event) | 🌐 |
 | 56 | Emotes / Chat-Pings | ALLE | – | vordefinierte Pings („Hier her“, „Gefahr“, „Warte“) als Event. Emotes: Ideen aus den MIT-lizenzierten CyberpunkMP-Emotes (Credit). | 🌐 |
@@ -121,6 +122,7 @@ return {
 | 67 | Alle Cheats zurücksetzen | `onDisable` aller aktiven Module in umgekehrter Reihenfolge | ✅ |
 
 ## Zusammenfassung
+- **Nachtrag 2026-12-01:** 53b „Ultra-Gore an/aus“ (Nutzerwunsch), damit 68 Funktionen.
 - **Ohne Netzwerk (Phase 3):** 51 Funktionen (alle außer 16, 26, 34, 36–38, 50–59). Davon 31 ✅, 16 🟡, 4 🟠.
 - **Mit Netzwerk (Phase 5):** 16 Funktionen. Dazu kommen die SP-Funktionen, die im MP Host-gesteuert werden (41–44, 47–49, 60, 62).
 - **Story-Modus:** Standardmäßig sind nur SELBST-Funktionen ohne Welt-Einfluss erlaubt (Host kann freigeben).
