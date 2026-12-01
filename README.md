@@ -9,6 +9,12 @@
 
 Die Exe ist noch nicht signiert. Windows zeigt deshalb beim ersten Start evtl. „Der Computer wurde durch Windows geschützt“: auf **„Weitere Informationen“** und dann auf **„Trotzdem ausführen“** klicken. Daten und Logs liegen unter `%LOCALAPPDATA%\NIGHTLINK\`.
 
+## Screenshots (Launcher-Prototyp)
+![Spielinstallation](docs/screenshots/02-spiel.png)
+![Lobby mit Versions-Mix](docs/screenshots/04-lobby.png)
+
+Weitere Bilder: [`docs/screenshots/`](docs/screenshots/)
+
 ## Bestandteile
 | Teil | Was es tut |
 |---|---|
