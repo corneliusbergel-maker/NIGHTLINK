@@ -22,7 +22,11 @@ export interface GameInstall {
 
 export interface DetectionSource { id: string; label: string; detail: string; status: "found" | "none" | "skipped"; count: number; }
 
-export interface ScanProgress { drive: string; currentPath: string; scannedDirs: number; found: number; percent: number; }
+/** Laufwerk für die PC-weite Suche. Netzlaufwerke nur auf Wunsch (langsam). */
+export type DriveType = "fixed" | "removable" | "network";
+export interface ScanDrive { letter: string; label: string; type: DriveType; state: "pending" | "scanning" | "done" | "skipped"; }
+export interface ScanOptions { includeRemovable: boolean; includeNetwork: boolean; }
+export interface ScanProgress { drive: string; currentPath: string; scannedDirs: number; found: number; percent: number; drives: ScanDrive[]; }
 
 export type DepStatus = "ok" | "outdated" | "missing" | "broken";
 export interface ModDep {
@@ -58,9 +62,15 @@ export interface Bridge {
   steamUser(): { name: string; steamId: string; online: boolean };
   systemChecks(): Promise<SystemCheck[]>;
   detectInstalls(): Promise<{ sources: DetectionSource[]; installs: GameInstall[] }>;
-  scanDrives(onProgress: (p: ScanProgress) => void, signal: AbortSignal): Promise<GameInstall[]>;
+  /**
+   * Durchsucht ALLE Laufwerke des PCs nach bin\x64\Cyberpunk2077.exe (bzw. Xbox-Layout).
+   * Jeder Fund wird sofort über onFound gemeldet (nicht erst am Ende), damit er direkt verwendet werden kann.
+   */
+  scanDrives(opts: ScanOptions, onProgress: (p: ScanProgress) => void, onFound: (inst: GameInstall) => void, signal: AbortSignal): Promise<GameInstall[]>;
   pickFolder(): Promise<GameInstall | null>;
   validateDropped(fileName: string, path: string): Promise<GameInstall>;
+  /** Prüft einen vom Nutzer eingegebenen Pfad: Spielordner, bin\x64-Ordner oder direkt die Exe. Wirft mit verständlicher Meldung. */
+  validatePath(path: string): Promise<GameInstall>;
   getMods(installId: string): Promise<ModState>;
   installDeps(ids: string[], onProgress: (id: string, phase: InstallPhase, pct: number, log: string) => void): Promise<void>;
   uninstallAll(onLog: (log: string) => void): Promise<void>;

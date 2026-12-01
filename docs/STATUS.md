@@ -30,7 +30,8 @@
   - 03 Lobby (Erstellen, Beitreten per Einladung/Code/Freund, Freundesliste, Spieler mit Ping, Kick, Versions-Ablehnung)
   - 04 Start („JACK IN“, Solo-Start, Bereitschafts-Check, Startsequenz)
   - 05 System (Einstellungen, Log-Viewer mit Filtern, ZIP-Export)
-- ✅ 6 Prototyp-Szenarien: Erster Start, Alles bereit, Steam aus, Kein Spiel, Nur Xbox, Neuer Patch
+- ✅ 7 Prototyp-Szenarien: Erster Start, Alles bereit, Steam aus, Spiel woanders, Nirgends gefunden, Nur Xbox, Neuer Patch
+- ✅ **Erweiterung (Nutzerwunsch):** automatische PC-Suche auf allen Laufwerken im Hintergrund. Funde werden sofort verwendet. Ohne nutzbaren Fund öffnet sich der Dialog „Spielpfad angeben“. Dazu Pfad-Eingabefeld auf dem Spiel-Screen, Laufwerksanzeige, Fortschritt in der Statusleiste und Such-Einstellungen. Plan für die echte Umsetzung: `docs/ARCHITECTURE.md` §3.1a
 - ✅ Effekte: Glitch, Scanlines, Tippmaschine, Dekodieren, segmentierte Balken, eigene UI-Sounds (WebAudio), „Effekte reduzieren“, 3 Akzentfarben
 - ✅ TypeScript strikt typgeprüft. Playwright-Durchlauf aller Screens und Szenarien ohne JS-Fehler.
 - ✅ `src/bridge.ts` = Schnittstelle für Phase 2 (C#-Host ersetzt die MockBridge)

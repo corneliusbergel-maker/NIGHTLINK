@@ -2,17 +2,18 @@
 // Alle Namen sind erfunden. Versionen entsprechen dem Stand aus docs/ARCHITECTURE.md.
 import type {
   Bridge, DetectionSource, Friend, GameInstall, Invite, Lobby, LobbyEvent, LobbyOptions, LobbyPlayer,
-  LaunchStep, LogLevel, LogLine, LogSource, ModDep, ModState, ScanProgress, SystemCheck,
+  LaunchStep, LogLevel, LogLine, LogSource, ModDep, ModState, ScanDrive, ScanOptions, ScanProgress, SystemCheck,
 } from "./bridge";
 import { sleep, timeStr } from "./dom";
 
-export type Scenario = "standard" | "ready" | "nosteam" | "nogame" | "xbox" | "patch";
+export type Scenario = "standard" | "ready" | "nosteam" | "nogame" | "notfound" | "xbox" | "patch";
 
 export const SCENARIOS: { id: Scenario; label: string; desc: string }[] = [
   { id: "standard", label: "Erster Start", desc: "Steam + GOG gefunden, Xbox erkannt, einige Mods fehlen" },
   { id: "ready", label: "Alles bereit", desc: "Alle Abhängigkeiten aktuell" },
   { id: "nosteam", label: "Steam aus", desc: "Steam-Client läuft nicht" },
-  { id: "nogame", label: "Kein Spiel", desc: "Automatische Erkennung findet nichts → Tiefen-Scan" },
+  { id: "nogame", label: "Spiel woanders", desc: "Kein Launcher kennt das Spiel → PC-Suche findet es auf E:" },
+  { id: "notfound", label: "Nirgends gefunden", desc: "PC-Suche findet nichts → Pfad selbst angeben" },
   { id: "xbox", label: "Nur Xbox", desc: "Nur die nicht unterstützte Xbox-Version vorhanden" },
   { id: "patch", label: "Neuer Patch", desc: "Spiel-Update, Frameworks noch nicht kompatibel" },
 ];
@@ -142,11 +143,11 @@ export class MockBridge implements Bridge {
   // ---------------- Systemcheck ----------------
   async systemChecks(): Promise<SystemCheck[]> {
     const s = this.scenario;
-    const inst = s === "nogame" ? null : s === "xbox" ? XBOX_INSTALL : s === "patch" ? PATCH_INSTALL : STEAM_INSTALL;
+    const inst = s === "nogame" || s === "notfound" ? null : s === "xbox" ? XBOX_INSTALL : s === "patch" ? PATCH_INSTALL : STEAM_INSTALL;
     const modsOk = s === "ready";
     return [
       { id: "steam", label: "Steam-Client", value: s === "nosteam" ? "NICHT GESTARTET" : "LÄUFT · ANGEMELDET", status: s === "nosteam" ? "err" : "ok" },
-      { id: "game", label: "Spielinstallation", value: inst ? "GEFUNDEN" : "NICHT GEFUNDEN", status: inst ? "ok" : "err" },
+      { id: "game", label: "Spielinstallation", value: inst ? "GEFUNDEN" : "NICHT IN LAUNCHERN · PC-SUCHE LÄUFT", status: inst ? "ok" : "warn" },
       { id: "source", label: "Quelle", value: inst ? inst.store + (s === "standard" ? " (+ GOG, XBOX)" : "") : "—", status: inst ? (inst.store === "XBOX" ? "err" : "ok") : "warn" },
       { id: "version", label: "Spielversion", value: inst?.exeVersion ? `${inst.exeVersion} · PATCH ${inst.patch}` : "—", status: !inst ? "warn" : inst.supported ? "ok" : s === "patch" ? "warn" : "err" },
       { id: "dlc", label: "Phantom Liberty", value: inst?.phantomLiberty ? "INSTALLIERT" : "NICHT ERKANNT", status: "ok" },
@@ -160,7 +161,7 @@ export class MockBridge implements Bridge {
     await sleep(500);
     const s = this.scenario;
     const installs: GameInstall[] =
-      s === "nogame" ? [] : s === "xbox" ? [XBOX_INSTALL] : s === "patch" ? [PATCH_INSTALL] :
+      s === "nogame" || s === "notfound" ? [] : s === "xbox" ? [XBOX_INSTALL] : s === "patch" ? [PATCH_INSTALL] :
       s === "ready" ? [STEAM_INSTALL] : [STEAM_INSTALL, GOG_INSTALL, XBOX_INSTALL];
     const has = (st: string) => installs.filter((i) => i.store === st).length;
     const sources: DetectionSource[] = [
@@ -174,25 +175,72 @@ export class MockBridge implements Bridge {
     return { sources, installs };
   }
 
-  async scanDrives(onProgress: (p: ScanProgress) => void, signal: AbortSignal) {
-    const drives = ["C:", "D:", "E:"];
-    const dirs = ["Program Files", "Games", "SteamLibrary\\steamapps\\common", "Users\\Public", "Spiele", "Epic Games", "GOG Games", "Modding", "Backup"];
+  /**
+   * Simuliert die PC-weite Suche. Echte Umsetzung (Phase 2): siehe docs/ARCHITECTURE.md §3.1a.
+   * Funde werden SOFORT über onFound gemeldet, nicht erst am Ende.
+   */
+  async scanDrives(opts: ScanOptions, onProgress: (p: ScanProgress) => void, onFound: (inst: GameInstall) => void, signal: AbortSignal) {
+    const drives: ScanDrive[] = [
+      { letter: "C:", label: "System", type: "fixed", state: "pending" },
+      { letter: "D:", label: "Spiele-SSD", type: "fixed", state: "pending" },
+      { letter: "E:", label: "Daten-HDD", type: "fixed", state: "pending" },
+      { letter: "F:", label: "USB-Stick", type: "removable", state: opts.includeRemovable ? "pending" : "skipped" },
+      { letter: "Z:", label: "NAS", type: "network", state: opts.includeNetwork ? "pending" : "skipped" },
+    ];
+    const dirs = ["Program Files", "Program Files (x86)", "Games", "Spiele", "SteamLibrary\\steamapps\\common", "Users\\Du\\Downloads", "Epic Games", "GOG Games", "Modding", "Backup", "Heroic\\Games"];
+    const skipped = ["Windows", "$Recycle.Bin", "System Volume Information", "ProgramData\\Microsoft", "WindowsApps"];
+    // Wo die Simulation etwas „findet“ (Ordner außerhalb jedes Launchers)
+    const hits: { drive: string; step: number; inst: GameInstall }[] = [];
+    if (this.scenario === "nogame") hits.push({ drive: "E:", step: 9, inst: { ...STEAM_INSTALL, id: "scan-e", store: "OTHER", path: "E:\\Spiele\\Cyberpunk 2077", detectedBy: "PC-Suche (Laufwerk E:)" } });
+    if (this.scenario === "standard") hits.push({ drive: "E:", step: 16, inst: { ...GOG_INSTALL, id: "scan-copy", store: "OTHER", path: "E:\\Backup\\Cyberpunk 2077 (Kopie)", exeVersion: "3.0.80.51928", patch: "2.31", supported: false, reason: "Alte Spielversion (Patch 2.31). Unterstützt wird Patch 2.5. Aktualisiere diese Kopie oder nutze eine andere Installation.", detectedBy: "PC-Suche (Laufwerk E:)" } });
+    const active = drives.filter((d) => d.state === "pending");
+    const STEPS = 34;
     const found: GameInstall[] = [];
     let n = 0;
-    for (let d = 0; d < drives.length; d++) {
-      for (let i = 0; i < 40; i++) {
-        if (signal.aborted) throw new DOMException("Abgebrochen", "AbortError");
-        n += 37 + Math.floor(Math.random() * 60);
-        const pct = ((d * 40 + i + 1) / (drives.length * 40)) * 100;
-        if (d === 1 && i === 22 && this.scenario === "nogame") {
-          found.push({ ...STEAM_INSTALL, id: "scan-1", store: "OTHER", path: "E:\\Spiele\\Cyberpunk 2077", detectedBy: "Tiefen-Scan" });
+    this.log("INFO", "LAUNCHER", `PC-Suche gestartet: ${active.map((d) => d.letter).join(" ")} (übersprungen: ${drives.filter((d) => d.state === "skipped").map((d) => d.letter).join(" ") || "—"})`);
+    for (let di = 0; di < active.length; di++) {
+      const d = active[di];
+      d.state = "scanning";
+      for (let i = 0; i < STEPS; i++) {
+        if (signal.aborted) { this.log("WARN", "LAUNCHER", "PC-Suche abgebrochen"); throw new DOMException("Abgebrochen", "AbortError"); }
+        n += 41 + Math.floor(Math.random() * 90);
+        if (i % 11 === 5) this.log("DEBUG", "LAUNCHER", `Übersprungen: ${d.letter}\\${skipped[(i + di) % skipped.length]} (Systemordner)`);
+        const hit = hits.find((h) => h.drive === d.letter && h.step === i);
+        if (hit) {
+          found.push(hit.inst);
+          this.log("INFO", "LAUNCHER", `PC-Suche: Fund ${hit.inst.path}\\bin\\x64\\Cyberpunk2077.exe (${hit.inst.exeVersion})`);
+          onFound(structuredClone(hit.inst));
         }
-        onProgress({ drive: drives[d], currentPath: `${drives[d]}\\${dirs[(i + d) % dirs.length]}\\…`, scannedDirs: n, found: found.length, percent: pct });
-        await sleep(45);
+        onProgress({
+          drive: d.letter, currentPath: `${d.letter}\\${dirs[(i * 3 + di) % dirs.length]}\\…`, scannedDirs: n, found: found.length,
+          percent: ((di * STEPS + i + 1) / (active.length * STEPS)) * 100, drives: structuredClone(drives),
+        });
+        await sleep(d.type === "removable" ? 45 : 85);
       }
+      d.state = "done";
     }
-    this.log("INFO", "LAUNCHER", `Tiefen-Scan beendet: ${n} Ordner, ${found.length} Treffer`);
+    onProgress({ drive: "", currentPath: "Fertig.", scannedDirs: n, found: found.length, percent: 100, drives: structuredClone(drives) });
+    this.log("INFO", "LAUNCHER", `PC-Suche beendet: ${n} Ordner, ${found.length} Fund(e)`);
     return found;
+  }
+
+  async validatePath(raw: string) {
+    await sleep(350);
+    const path = raw.trim().replace(/^"|"$/g, "").replace(/\//g, "\\").replace(/\\+$/, "");
+    if (!path) throw new Error("Bitte einen Pfad angeben.");
+    if (!/^[a-zA-Z]:\\/.test(path) && !path.startsWith("\\\\")) throw new Error("Ungültiger Pfad. Beispiel: D:\\Games\\Cyberpunk 2077");
+    // Spielordner aus Exe-/bin\x64-Pfad ableiten
+    const root = path.replace(/\\bin\\x64(\\cyberpunk2077\.exe)?$/i, "").replace(/\\cyberpunk2077\.exe$/i, "");
+    if (/xboxgames|windowsapps/i.test(root)) {
+      this.log("WARN", "LAUNCHER", `Pfad geprüft: ${root} → Xbox-Version (nicht unterstützt)`);
+      return { ...XBOX_INSTALL, id: "manual-x" + Date.now(), path: root, detectedBy: "Manuell eingegeben" };
+    }
+    if (!/cyberpunk/i.test(root)) {
+      this.log("WARN", "LAUNCHER", `Pfad geprüft: ${root} → keine Cyberpunk2077.exe`);
+      throw new Error(`In „${root}“ gibt es kein bin\\x64\\Cyberpunk2077.exe. Gib den Spielordner an (der Ordner, in dem bin, archive, r6 und engine liegen).`);
+    }
+    this.log("INFO", "LAUNCHER", `Pfad geprüft: ${root} → Cyberpunk 2077 ${GAME_VER}`);
+    return { ...STEAM_INSTALL, id: "manual-" + Date.now(), store: "OTHER" as const, path: root, detectedBy: "Manuell eingegeben" };
   }
 
   async pickFolder() {

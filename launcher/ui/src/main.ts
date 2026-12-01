@@ -14,6 +14,8 @@ import { renderMods, refreshMods } from "./screens/mods";
 import { renderLobby } from "./screens/lobby";
 import { renderStart } from "./screens/start";
 import { renderSettings } from "./screens/settings";
+import { startScan, resetScan } from "./scan";
+import { closePathDialog } from "./pathdialog";
 
 registerScreen({ id: "game", idx: "01", title: "Spiel", sub: "Installationen", render: renderGame });
 registerScreen({ id: "mods", idx: "02", title: "Mods", sub: "Abhängigkeiten", render: renderMods });
@@ -85,6 +87,7 @@ function buildShell() {
     h("span", { class: "seg", id: "sb-mods" }),
     h("span", { class: "seg", id: "sb-lobby" }),
     h("span", { class: "seg", id: "sb-net" }),
+    h("span", { class: "seg", id: "sb-scan" }),
     h("span", { class: "spacer" }),
     h("span", { class: "seg mute" }, "NL-PROTO 1"),
     h("span", { class: "seg clock", id: "sb-clock" }, timeStr()),
@@ -104,10 +107,14 @@ function paintChrome() {
   const inst = state.selectedInstall;
   const sum = modsSummary(state.mods);
   seg("sb-steam", state.steamOnline ? "ok" : "err", "STEAM", state.steamOnline ? "ONLINE" : "OFFLINE");
-  seg("sb-game", inst ? (inst.supported ? "ok" : "err") : "warn", "SPIEL", inst ? `${inst.store} · ${inst.patch ?? "?"}` : "—");
+  seg("sb-game", inst ? (inst.supported ? "ok" : "err") : "warn", "SPIEL", inst ? `${inst.store === "OTHER" ? "SONSTIGE" : inst.store} · ${inst.patch ?? "?"}` : state.scan?.running ? "SUCHE …" : "—");
   seg("sb-mods", state.mods ? (sum.action ? "warn" : "ok") : "off", "MODS", state.mods ? `${sum.ok}/${sum.total}` : "—");
   seg("sb-lobby", state.lobby ? "ok" : "off", "LOBBY", state.lobby ? `${state.lobby.code} · ${state.lobby.players.filter((p) => p.state === "connected").length}/${state.lobby.options.maxPlayers}` : "—");
   seg("sb-net", state.netbridge === "on" ? "ok" : "off", "NETBRIDGE", state.netbridge === "on" ? (state.inGame ? "IM SPIEL" : "AKTIV") : "AUS");
+  const sc = state.scan;
+  seg("sb-scan", sc?.running ? "info" : sc?.found ? "ok" : "off", "PC-SUCHE",
+    !sc ? "—" : sc.running ? `${Math.round(sc.percent)}% · ${sc.drive || "…"}` : sc.cancelled ? "ABGEBROCHEN" : `FERTIG · ${sc.found} FUND${sc.found === 1 ? "" : "E"}`);
+  document.getElementById("sb-scan")?.classList.toggle("busy", !!sc?.running);
 
   // Status-LEDs in der Navigation
   const ledFor: Record<string, string> = {
@@ -148,10 +155,12 @@ function buildDevPanel(active: Scenario) {
 let unsubChrome: (() => void) | null = null;
 
 function start(scenario: Scenario) {
+  resetScan();
+  closePathDialog();
   mock?.dispose();
   mock = new MockBridge(scenario);
   setBridge(mock);
-  update({ steamOnline: mock.steamUser().online, installs: [], selectedInstall: null, mods: null, lobby: null, netbridge: "off", inGame: false });
+  update({ steamOnline: mock.steamUser().online, installs: [], selectedInstall: null, mods: null, lobby: null, netbridge: "off", inGame: false, scan: null });
   mock.onLobby((e) => {
     if (e.type === "update") update({ lobby: e.lobby });
     else if (e.type === "rejected") toast(`Beitritt abgelehnt: ${e.name}`, e.reason, "err", 8000);
@@ -163,14 +172,18 @@ function start(scenario: Scenario) {
   unsubChrome = subscribe(paintChrome);
   paintChrome();
 
-  // Spielerkennung + Mod-Status im Hintergrund vorbereiten
+  // Stufe 1: bekannte Launcher (schnell). Stufe 2: automatische PC-Suche auf allen Laufwerken (Hintergrund).
+  // Stufe 3: Findet sich nichts Nutzbares, fragt scan.ts nach dem Pfad.
   void mock.detectInstalls().then(async ({ installs }) => {
     update({ installs, selectedInstall: installs.find((i) => i.supported) ?? installs[0] ?? null });
     await refreshMods();
+    if (state.settings.autoScan) startScan();
+    else if (!installs.some((i) => i.supported)) startScan(); // ohne Fund wird trotzdem gesucht
   });
 
   void runBoot(() => {
-    const first = !state.selectedInstall || !state.selectedInstall.supported ? "game" : modsSummary(state.mods).action ? "mods" : "lobby";
+    // Mod-Status kann noch laden (z. B. wenn die PC-Suche das Spiel gerade erst gefunden hat) → dann zu „Mods“
+    const first = !state.selectedInstall || !state.selectedInstall.supported ? "game" : !state.mods || modsSummary(state.mods).action ? "mods" : "lobby";
     navigate(first, true);
   });
 }

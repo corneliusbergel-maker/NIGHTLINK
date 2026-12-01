@@ -249,5 +249,5 @@
   background: color-mix(in srgb, var(--c, var(--nl-cyan)) 7%, transparent); border-left: 2px solid var(--c, var(--nl-cyan));
 }
 .note.warn { --c: var(--nl-warn); } .note.err { --c: var(--nl-danger); } .note.acc { --c: var(--nl-accent); }
-.note b { color: var(--c, var(--nl-cyan)); font-weight: 700; }
+.note b { color: var(--c, var(--nl-cyan)); font-weight: 700; white-space: nowrap; }
 .empty { padding: 28px; text-align: center; color: var(--nl-text-mute); font-family: var(--nl-font-mono); letter-spacing: .1em; font-size: 12px; text-transform: uppercase; border: 1px dashed var(--nl-line-soft); }

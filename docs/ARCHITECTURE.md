@@ -90,6 +90,32 @@ NIGHTLINK ist ein Koop-Multiplayer-Mod und damit klar ein Konkurrenzprodukt. Ich
 - Brücke JS ↔ C# über `chrome.webview.postMessage` mit typisierten JSON-Nachrichten. Kein `AddHostObjectToScript`, damit die Angriffsfläche klein bleibt.
 - Logs: `NIGHTLINK/logs/launcher-YYYYMMDD.log` (Serilog, Rolling), Export als ZIP.
 
+### 3.1a Spielsuche auf dem ganzen PC (Nutzerwunsch vom 2026-12-01, erweitert Master-Prompt §4)
+
+Der Launcher sucht nicht nur in den bekannten Launchern, sondern **automatisch auf allen Laufwerken**. Ein Klick auf „Alle Laufwerke durchsuchen“ ist dafür nicht nötig.
+
+**Ablauf:**
+1. **Stufe 1, Launcher (Millisekunden):** Steam, GOG, Epic, Xbox, Heroic, Playnite wie in §4 des Master-Prompts. Dazu kommt der **Cache** der letzten Funde (`%LOCALAPPDATA%\NIGHTLINK\installs.json`). Gecachte Pfade werden nur neu validiert, nicht gesucht.
+2. **Stufe 2, PC-Suche (Hintergrund, startet sofort nach Stufe 1):**
+   - Durchsucht werden alle Laufwerke aus `DriveInfo.GetDrives()` mit `DriveType.Fixed` und `Removable`, `Network` nur auf Wunsch (Einstellung, Standard aus).
+   - **Jeder Fund wird sofort gemeldet und verwendet**, wenn noch keine nutzbare Installation gewählt ist. Weitere Funde erscheinen in der Liste und sind auswählbar.
+   - Nicht nutzbare Funde werden angezeigt und begründet, aber nicht ausgewählt: Xbox-Version, alte oder zu neue Spielversion.
+3. **Stufe 3, manuell:** Gibt es nach der Suche **keine nutzbare** Installation, öffnet sich automatisch der Dialog „Spielpfad angeben“. Akzeptiert werden:
+   - Spielordner, `bin\x64`-Ordner oder die Exe selbst
+   - eingetippt oder eingefügt (auch mit Anführungszeichen oder `/`)
+   - über „Durchsuchen …“ oder per Drag & Drop
+   - Bei falschem Pfad kommt eine klare Meldung, was fehlt.
+
+**Technische Umsetzung (C#, Phase 2):**
+- Pro Laufwerk ein Task, insgesamt begrenzt auf 2 parallele Laufwerke, damit HDDs nicht thrashen. Der Thread läuft mit `ThreadPriority.BelowNormal` bzw. niedriger I/O-Priorität.
+- `Directory.EnumerateFiles(root, "Cyberpunk2077.exe", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = ReparsePoint | System | Offline })`, iterativ mit eigener Ordner-Queue. So gibt es Fortschritt pro Ordner, Abbruch per `CancellationToken` und keine Endlosschleifen durch Junctions oder Symlinks.
+- Treffer gilt nur, wenn die Exe in `…\bin\x64\` liegt und die Ordnerprüfung (`archive\pc\content`, `r6`, `engine`) passt. Xbox-Layout wird separat erkannt (`cpLauncher.exe` + `Content\`).
+- **Übersprungen:** `Windows`, `$Recycle.Bin`, `System Volume Information`, `ProgramData\Microsoft`, `Program Files\WindowsApps` (geschützt), `AppData\Local\Temp`, `node_modules`, `.git`.
+- Fortschritt wird über erledigte Top-Level-Ordner je Laufwerk geschätzt. Ein exakter Prozentwert ist ohne MFT-Zugriff nicht möglich. Der MFT-/USN-Weg wäre schneller, braucht aber Adminrechte und ist deshalb **bewusst nicht** eingeplant.
+- Erwartete Dauer: SSD mit ~1 TB ca. 30 s bis 2 min, große HDD mehrere Minuten. Die UI bleibt dabei voll bedienbar.
+- Alle Funde, übersprungenen Ordner und Fehler landen im Log (`launcher-*.log`).
+- Einstellungen: „Beim Start alle Laufwerke durchsuchen“ (Standard an), „USB/externe Platten einbeziehen“ (an), „Netzlaufwerke einbeziehen“ (aus). Ist die automatische Suche aus, wird trotzdem gesucht, wenn kein Launcher eine nutzbare Installation kennt.
+
 ### 3.2 netbridge (`netbridge/`)
 - Eigener Prozess, wird vom Launcher gestartet. **Umgebungsvariablen `SteamAppId`/`SteamGameId` werden vorher gelöscht und `SteamAppId=480` gesetzt**, weil Steam sie sonst vom Elternprozess erbt. Zusätzlich liegt `steam_appid.txt` mit `480` daneben.
 - Lobby: `CreateLobby(k_ELobbyTypeFriendsOnly, max)`. Metadaten: `nl_proto`, `nl_mod`, `nl_game`, `nl_mode`, `nl_pvp`. Weil sich **alle** Spacewar-Nutzer einen Lobby-Raum teilen, filtert jede Suche nach `nl_proto`.

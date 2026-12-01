@@ -1,5 +1,5 @@
 // Globaler App-Zustand mit einfachem Abo-Mechanismus (Statusleiste, Navigation, Screens).
-import type { Bridge, GameInstall, Lobby, ModState } from "./bridge";
+import type { Bridge, GameInstall, Lobby, ModState, ScanProgress } from "./bridge";
 
 export interface Settings {
   lang: "de" | "en";
@@ -11,7 +11,13 @@ export interface Settings {
   autoManifest: boolean;
   minimizeOnLaunch: boolean;
   gameArgs: string;
+  autoScan: boolean;        // beim Start automatisch alle Laufwerke durchsuchen
+  scanRemovable: boolean;   // USB-Sticks / externe Platten einbeziehen
+  scanNetwork: boolean;     // Netzlaufwerke einbeziehen (langsam)
 }
+
+/** Zustand der PC-weiten Suche (läuft im Hintergrund, auf jedem Screen sichtbar). */
+export interface ScanState extends ScanProgress { running: boolean; done: boolean; cancelled: boolean; }
 
 export interface AppState {
   steamOnline: boolean;
@@ -21,6 +27,7 @@ export interface AppState {
   lobby: Lobby | null;
   netbridge: "off" | "on";
   inGame: boolean;
+  scan: ScanState | null;
   settings: Settings;
 }
 
@@ -30,6 +37,7 @@ function loadSettings(): Settings {
   const def: Settings = {
     lang: "de", accent: "yellow", reduceFx: false, sound: true, volume: 0.5,
     scanlines: true, autoManifest: true, minimizeOnLaunch: true, gameArgs: "-skipStartScreen",
+    autoScan: true, scanRemovable: true, scanNetwork: false,
   };
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
@@ -46,6 +54,7 @@ export const state: AppState = {
   lobby: null,
   netbridge: "off",
   inGame: false,
+  scan: null,
   settings: loadSettings(),
 };
 

@@ -242,3 +242,35 @@
 .dev-opt:hover { background: rgba(255, 255, 255, .04); border-left-color: var(--nl-warn); }
 .dev-opt.on { border-left-color: var(--nl-warn); background: rgba(255, 176, 32, .08); }
 .dev-foot { margin-top: 8px; font-size: 10.5px; color: var(--nl-text-mute); letter-spacing: .06em; }
+
+/* ================= PC-Suche ================= */
+.drive-chips { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+.drive {
+  display: inline-flex; align-items: baseline; gap: 8px; padding: 6px 12px 6px 10px;
+  background: rgba(255, 255, 255, .03); border-left: 2px solid var(--nl-text-mute);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%);
+}
+.drive b { font-family: var(--nl-font-mono); font-weight: 400; font-size: 15px; letter-spacing: .06em; }
+.drive small { font-family: var(--nl-font-mono); font-size: 10px; letter-spacing: .14em; color: var(--nl-text-mute); }
+.drive.scanning { border-left-color: var(--nl-cyan); background: rgba(0, 240, 255, .07); }
+.drive.scanning small { color: var(--nl-cyan); animation: led-pulse 1s ease-in-out infinite; }
+.drive.done { border-left-color: var(--nl-ok); }
+.drive.done small { color: var(--nl-ok); }
+.drive.skipped { opacity: .45; }
+.statusbar .seg.busy .led { animation: led-spin .8s linear infinite; }
+
+/* ================= Dialog ================= */
+#modal { position: fixed; inset: 0; z-index: 58; display: grid; place-items: center; }
+.modal-back { position: absolute; inset: 0; background: rgba(5, 5, 8, .72); backdrop-filter: blur(3px); animation: fade-in 160ms var(--ease) both; }
+.dialog {
+  position: relative; width: min(640px, 92vw); padding: 26px 28px 22px;
+  --aug-tl1: 18px; --aug-br1: 18px; --aug-border-all: 1px; --aug-border-bg: color-mix(in srgb, var(--nl-accent) 70%, transparent);
+  background: linear-gradient(180deg, #171722, #111119);
+  animation: wipe-in 260ms var(--ease) both;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .6);
+}
+.dialog.over { --aug-border-bg: var(--nl-cyan); background: linear-gradient(180deg, #13222a, #111119); }
+.dlg-reason { margin: 0 0 18px; color: var(--nl-text-dim); font-size: 16px; }
+.dlg-hints { margin-top: 14px; font-size: 11.5px; line-height: 1.7; letter-spacing: .04em; color: var(--nl-text-mute); }
+.dlg-hints > div:first-child { letter-spacing: .16em; }
+.path-input { font-size: 15px; }

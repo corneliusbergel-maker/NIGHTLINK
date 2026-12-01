@@ -7,7 +7,7 @@ HTML/CSS/TypeScript-Oberfläche des Launchers. Der Build erzeugt **eine einzige,
 ## Prototyp ansehen
 `dist/index.html` per Doppelklick in **Microsoft Edge** oder Chrome öffnen. WebView2 nutzt dieselbe Engine wie Edge.
 
-- **Szenarien:** über den Schalter „◆ PROTOTYP“ oben rechts, oder per URL `index.html?scenario=nosteam`. Verfügbar sind `standard`, `ready`, `nosteam`, `nogame`, `xbox`, `patch`.
+- **Szenarien:** über den Schalter „◆ PROTOTYP“ oben rechts, oder per URL `index.html?scenario=nosteam`. Verfügbar sind `standard`, `ready`, `nosteam`, `nogame`, `notfound`, `xbox`, `patch`.
 - **Fenstergröße:** Unter 1280 × 760 wird die Oberfläche proportional verkleinert.
 
 ## Bauen
