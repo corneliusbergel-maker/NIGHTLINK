@@ -1,0 +1,123 @@
+/* =====================================================================
+   NIGHTLINK – Effekte: Glitch, Scanlines, Bildschirmwechsel, Keyframes
+   ===================================================================== */
+
+/* ---------- Scanlines + Sweep (global, nicht klickbar) ---------- */
+#fx-scanlines {
+  position: fixed; inset: 0; z-index: 40; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .035) 0 1px, transparent 1px 4px);
+  mix-blend-mode: overlay;
+}
+#fx-scanlines::after {
+  content: ""; position: absolute; left: 0; right: 0; height: 2px; top: -2px;
+  background: rgba(255, 255, 255, .06); box-shadow: 0 0 12px rgba(255, 255, 255, .06);
+  animation: sweep 6s linear infinite;
+}
+#fx-vignette { position: fixed; inset: 0; z-index: 39; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, .45)); }
+html.no-scanlines #fx-scanlines { display: none; }
+
+/* ---------- Glitch-Text: data-text liefert die Kopien ---------- */
+.glitch { position: relative; display: inline-block; }
+.glitch::before, .glitch::after {
+  content: attr(data-text); position: absolute; inset: 0; pointer-events: none; opacity: 0;
+}
+.glitch::before { color: var(--nl-cyan); transform: translate(-3px, 0); }
+.glitch::after { color: var(--nl-danger); transform: translate(3px, 0); }
+.glitch.loop::before { animation: glitch-a 2s steps(1) infinite; }
+.glitch.loop::after { animation: glitch-b 2s steps(1) infinite; }
+.glitch.burst::before { animation: glitch-a 300ms steps(1) 1; }
+.glitch.burst::after { animation: glitch-b 300ms steps(1) 1; }
+
+/* Chromatische Aberration für Display-Text */
+.ca { text-shadow: -1px 0 rgba(255, 0, 60, .6), 1px 0 rgba(0, 240, 255, .6); }
+
+/* Element-Glitch (Slices über clip-path), z. B. für Panels beim Screenwechsel */
+.fx-glitch-out { animation: el-glitch-out 90ms steps(1) both; }
+.fx-wipe-in { animation: wipe-in var(--t-screen) var(--ease) both; }
+.fx-burst { animation: el-burst 300ms steps(1) 1; }
+
+/* gestaffelter Einstieg von Screen-Elementen */
+.stagger > * { animation: rise-in 260ms var(--ease) both; }
+.stagger > *:nth-child(1) { animation-delay: 0ms; }
+.stagger > *:nth-child(2) { animation-delay: 40ms; }
+.stagger > *:nth-child(3) { animation-delay: 80ms; }
+.stagger > *:nth-child(4) { animation-delay: 120ms; }
+.stagger > *:nth-child(5) { animation-delay: 160ms; }
+.stagger > *:nth-child(6) { animation-delay: 200ms; }
+.stagger > *:nth-child(n+7) { animation-delay: 240ms; }
+
+/* Tippmaschinen-Cursor */
+.caret::after { content: "▌"; margin-left: 2px; color: var(--nl-accent); animation: blink 1s steps(2) infinite; }
+
+/* ---------- Keyframes ---------- */
+@keyframes sweep { 0% { top: -2px; } 100% { top: 100%; } }
+@keyframes blink { 0% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes led-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@keyframes led-spin { from { transform: rotate(45deg); } to { transform: rotate(405deg); } }
+@keyframes ln-in { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes toast-in { from { opacity: 0; transform: translateX(40px); clip-path: polygon(0 0, 0 0, 0 100%, 0 100%); } to { opacity: 1; transform: none; } }
+@keyframes toast-out { to { opacity: 0; transform: translateX(40px); } }
+
+/* Panel öffnen: Clip-Wipe links→rechts + Flackern in den ersten 60 ms */
+@keyframes panel-in {
+  0% { opacity: 0; }
+  10% { opacity: .8; }
+  18% { opacity: .2; }
+  27% { opacity: 1; }
+  100% { opacity: 1; }
+}
+@keyframes wipe-in {
+  0% { opacity: 0; clip-path: inset(0 100% 0 0); }
+  20% { opacity: 1; }
+  100% { opacity: 1; clip-path: inset(0 0 0 0); }
+}
+@keyframes el-glitch-out {
+  0% { clip-path: inset(10% 0 60% 0); transform: translateX(-6px); }
+  33% { clip-path: inset(55% 0 20% 0); transform: translateX(6px); }
+  66% { clip-path: inset(30% 0 45% 0); transform: translateX(-3px); opacity: .6; }
+  100% { clip-path: inset(50% 0 50% 0); opacity: 0; }
+}
+@keyframes el-burst {
+  0% { clip-path: inset(0 0 0 0); transform: none; }
+  20% { clip-path: inset(20% 0 55% 0); transform: translateX(-4px); }
+  40% { clip-path: inset(60% 0 10% 0); transform: translateX(4px); }
+  60% { clip-path: inset(40% 0 35% 0); transform: translateX(-2px); }
+  80% { clip-path: inset(0 0 0 0); transform: translateX(1px); }
+  100% { clip-path: inset(0 0 0 0); transform: none; }
+}
+/* Glitch-Slices nach jh3y-Technik: Ebenen springen zwischen horizontalen Streifen */
+@keyframes glitch-a {
+  0% { opacity: 1; clip-path: polygon(0 2%, 100% 2%, 100% 5%, 0 5%); transform: translate(-4px, 0); }
+  6% { clip-path: polygon(0 44%, 100% 44%, 100% 54%, 0 54%); transform: translate(3px, 0); }
+  10% { clip-path: polygon(0 80%, 100% 80%, 100% 88%, 0 88%); transform: translate(-2px, 0); }
+  14% { clip-path: polygon(0 15%, 100% 15%, 100% 30%, 0 30%); transform: translate(5px, 0); }
+  21% { clip-path: polygon(0 60%, 100% 60%, 100% 63%, 0 63%); transform: translate(-5px, 0); }
+  25% { clip-path: polygon(0 34%, 100% 34%, 100% 40%, 0 40%); transform: translate(2px, 0); }
+  30% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes glitch-b {
+  0% { opacity: 1; clip-path: polygon(0 70%, 100% 70%, 100% 76%, 0 76%); transform: translate(4px, 0); }
+  5% { clip-path: polygon(0 10%, 100% 10%, 100% 18%, 0 18%); transform: translate(-3px, 0); }
+  12% { clip-path: polygon(0 50%, 100% 50%, 100% 58%, 0 58%); transform: translate(5px, 0); }
+  17% { clip-path: polygon(0 88%, 100% 88%, 100% 96%, 0 96%); transform: translate(-4px, 0); }
+  23% { clip-path: polygon(0 25%, 100% 25%, 100% 28%, 0 28%); transform: translate(3px, 0); }
+  28% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes dash-move { to { background-position: 24px 0, -24px 100%, 0 -24px, 100% 24px; } }
+@keyframes float-y { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes flicker { 0%, 100% { opacity: 1; } 41% { opacity: 1; } 42% { opacity: .4; } 43% { opacity: 1; } 75% { opacity: 1; } 76% { opacity: .6; } 77% { opacity: 1; } }
+@keyframes window-blink { 0%, 100% { opacity: .9; } 50% { opacity: .25; } }
+
+/* ---------- Effekte reduzieren (Einstellung + Systemeinstellung) ---------- */
+html.reduce-fx *, html.reduce-fx *::before, html.reduce-fx *::after {
+  animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 120ms !important;
+}
+html.reduce-fx .glitch::before, html.reduce-fx .glitch::after, html.reduce-fx #fx-scanlines::after { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 120ms !important; }
+  .glitch::before, .glitch::after, #fx-scanlines::after { display: none; }
+}

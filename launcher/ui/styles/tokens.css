@@ -1,0 +1,60 @@
+/* =====================================================================
+   NIGHTLINK – Design-Tokens (siehe docs/DESIGN.md)
+   ===================================================================== */
+:root {
+  /* Flächen */
+  --nl-bg: #0A0A0F;
+  --nl-bg-2: #0E0E15;
+  --nl-panel: #12121A;
+  --nl-panel-2: #171722;
+  --nl-panel-glass: rgba(18, 8, 10, .82);
+
+  /* Akzente */
+  --nl-yellow: #FCEE0A;
+  --nl-cyan: #00F0FF;
+  --nl-red: #FF5D52;
+  --nl-danger: #FF003C;
+  --nl-ok: #1EF2A0;
+  --nl-warn: #FFB020;
+
+  /* Text */
+  --nl-text: #E6E6E6;
+  --nl-text-dim: #8A8F98;
+  --nl-text-mute: #5A5F68;
+
+  /* Linien */
+  --nl-line: rgba(255, 93, 82, .35);
+  --nl-line-soft: rgba(255, 93, 82, .15);
+  --nl-line-cyan: rgba(0, 240, 255, .45);
+
+  /* Primärakzent (Theme: Gelb / Cyan / Rot) */
+  --nl-accent: var(--nl-yellow);
+  --nl-accent-ink: #0A0A0F;       /* Text auf gefülltem Akzent */
+  --nl-accent-2: var(--nl-cyan);  /* Zweitakzent für Zustände */
+
+  /* Typografie */
+  --nl-font-display: "Orbitron", "Rajdhani", sans-serif;
+  --nl-font-ui: "Rajdhani", "Segoe UI", sans-serif;
+  --nl-font-mono: "Share Tech Mono", "Consolas", monospace;
+
+  /* Raster (4-px-Basis) */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 64px;
+
+  /* Ecken (45°) */
+  --cut-xs: 8px; --cut-sm: 12px; --cut-md: 16px; --cut-lg: 24px;
+
+  /* Bewegung */
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --t-hover: 120ms;
+  --t-panel: 220ms;
+  --t-screen: 260ms;
+
+  /* Layout */
+  --titlebar-h: 40px;
+  --statusbar-h: 32px;
+  --nav-w: 248px;
+}
+
+/* Theme-Varianten (Einstellung „Akzentfarbe“) */
+html[data-accent="cyan"] { --nl-accent: var(--nl-cyan); --nl-accent-2: var(--nl-yellow); }
+html[data-accent="red"]  { --nl-accent: var(--nl-red);  --nl-accent-2: var(--nl-cyan); }

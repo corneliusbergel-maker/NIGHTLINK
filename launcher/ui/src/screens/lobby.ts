@@ -1,0 +1,227 @@
+// Screen 03 – Lobby: erstellen, beitreten, Steam-Freunde einladen, Spielerliste mit Ping.
+import { h, clear } from "../dom";
+import type { Friend, LobbyOptions, LobbyPlayer } from "../bridge";
+import { bridge, state, update, subscribe } from "../state";
+import { panel, button, chip, screenHead, toggle, slider, segmented, avatar, pingBars, icon } from "../ui";
+import { onLeave, navigate } from "../router";
+import { toast } from "../toast";
+import { burst } from "../fx";
+
+const STATUS_TXT: Record<Friend["status"], string> = {
+  "in-nl": "IN NIGHTLINK", online: "ONLINE", ingame: "IM SPIEL", away: "ABWESEND", offline: "OFFLINE",
+};
+
+export function renderLobby(): HTMLElement {
+  const body = h("div");
+  const el = h("div", { class: "screen" },
+    screenHead("03", "LOBBY", "Crew zusammenstellen", "Lobby und Verbindung laufen über Steam (Spacewar, AppID 480). Alle Spieler brauchen dieselbe Spiel- und NIGHTLINK-Version. Der Store ist egal."),
+    body,
+  );
+  let lastMode: "setup" | "lobby" | null = null;
+  const paint = () => {
+    const mode = state.lobby ? "lobby" : "setup";
+    if (mode === "lobby" && lastMode === "lobby") { updateSlots(); return; }
+    if (mode === "setup" && lastMode === "setup") return; // Formular nicht zurücksetzen
+    lastMode = mode;
+    clear(body);
+    body.append(mode === "lobby" ? lobbyView() : setupView());
+  };
+  paint();
+  onLeave(subscribe(() => paint()));
+  return el;
+}
+
+// ------------------------------------------------------------------ Setup (keine Lobby)
+function setupView(): HTMLElement {
+  if (!state.steamOnline) {
+    return h("div", { class: "grid stagger" }, h("div", { class: "c-12" },
+      panel("Steam nicht verbunden", "NETBRIDGE OFFLINE", [
+        h("div", { class: "note err" }, h("b", null, "Steam läuft nicht."), h("span", null, "Lobby, Einladungen und Verbindung brauchen den Steam-Client, auch wenn du das Spiel über GOG oder Epic besitzt. Starte Steam, melde dich an und prüfe erneut.")),
+        h("div", { class: "row", style: "margin-top:16px" }, button("Erneut prüfen", { variant: "cyan", icon: "restore", onClick: () => toast("Steam", "Steam-Client weiterhin nicht gefunden (Prototyp-Szenario „Steam aus“).", "err") })),
+      ], { cls: "danger" })));
+  }
+  const opts: LobbyOptions = { mode: "freeroam", maxPlayers: 4, pvp: false, rights: "trusted", allowFun: true };
+  const maxHint = h("div", { class: "mono mute", style: "font-size:11.5px;margin-top:4px" }, "4 Spieler: empfohlen");
+
+  const createBtn = button("Lobby erstellen", { variant: "primary lg", icon: "plus" });
+  createBtn.addEventListener("click", async () => {
+    createBtn.disabled = true;
+    try {
+      const lobby = await bridge.createLobby({ ...opts });
+      update({ lobby, netbridge: "on" });
+      toast("Lobby erstellt", `Code ${lobby.code}. Lade jetzt Freunde ein.`, "ok");
+    } catch (e) {
+      toast("Fehler", (e as Error).message, "err");
+      createBtn.disabled = false;
+    }
+  });
+
+  const create = panel("Lobby erstellen", "HOST", [
+    h("div", { class: "stack", style: "gap:18px" },
+      h("div", { class: "field" }, h("label", null, "Spielmodus"),
+        segmented([{ id: "freeroam", label: "Free Roam", sub: "NIGHT CITY OFFEN" }, { id: "story", label: "Story-Koop", sub: "EXPERIMENTELL" }], opts.mode, (v) => {
+          opts.mode = v;
+          if (v === "story") toast("Story-Koop", "Experimentell: Nur der Spielstand des Hosts zählt, Cutscenes spielt der Host. Mod-Menü ist eingeschränkt.", "warn", 7000);
+        }, "tall")),
+      h("div", { class: "field" }, h("label", null, "Maximale Spieler"),
+        slider(2, 8, 4, (v) => { opts.maxPlayers = v; maxHint.textContent = v <= 4 ? `${v} Spieler: empfohlen` : `${v} Spieler: experimentell (Start-Ziel sind 4)`; maxHint.style.color = v <= 4 ? "" : "var(--nl-warn)"; }, (v) => `${v}`), maxHint),
+      h("div", { class: "field" }, h("label", null, "Rechte für Menü-Funktionen an anderen"),
+        segmented([{ id: "host", label: "Host" }, { id: "trusted", label: "Freigabe" }, { id: "all", label: "Alle" }], opts.rights, (v) => { opts.rights = v; })),
+      h("div", { class: "stack", style: "gap:12px" },
+        toggle("PvP-Schaden zwischen Spielern", opts.pvp, (v) => { opts.pvp = v; }),
+        toggle("Spaß-Effekte von anderen auf mich zulassen", opts.allowFun, (v) => { opts.allowFun = v; }, "Jeder Spieler kann das für sich selbst ausschalten"),
+      ),
+      h("div", { class: "btn-wrap" }, createBtn),
+    ),
+  ], { cls: "accent", barcode: true });
+
+  // Beitreten
+  const codeIn = h("input", { class: "input", placeholder: "NL-XXXX-XXXX", maxlength: 12, spellcheck: "false" }) as HTMLInputElement;
+  const joinBtn = button("Beitreten", { variant: "cyan", icon: "link" });
+  const doJoin = async (code: string) => {
+    joinBtn.disabled = true;
+    try {
+      const lobby = await bridge.joinLobby(code);
+      update({ lobby, netbridge: "on" });
+      toast("Beigetreten", `Lobby ${lobby.code}. Versionen identisch.`, "ok");
+    } catch (e) {
+      burst(codeIn);
+      toast("Beitritt fehlgeschlagen", (e as Error).message, "err");
+    } finally { joinBtn.disabled = false; }
+  };
+  joinBtn.addEventListener("click", () => doJoin(codeIn.value));
+  codeIn.addEventListener("keydown", (e) => { if (e.key === "Enter") void doJoin(codeIn.value); });
+  codeIn.addEventListener("input", () => { codeIn.value = codeIn.value.toUpperCase(); });
+
+  const invitesHost = h("div", null, h("div", { class: "empty" }, "Lade Einladungen …"));
+  void bridge.getInvites().then((inv) => {
+    clear(invitesHost);
+    if (!inv.length) { invitesHost.append(h("div", { class: "empty" }, "Keine offenen Einladungen")); return; }
+    for (const i of inv) {
+      invitesHost.append(h("div", { class: "list-row invite" },
+        avatar(i.from.name, i.from.hue),
+        h("div", { class: "grow" }, h("div", { style: "font-weight:700" }, i.from.name), h("div", { class: "mono mute ellip", style: "font-size:11px" }, i.code), h("div", { class: "mono mute ellip", style: "font-size:11px" }, `${i.mode === "freeroam" ? "FREE ROAM" : "STORY-KOOP"} · VERSION OK`)),
+        button("Annehmen", { variant: "primary sm", icon: "check", onClick: () => doJoin(i.code) }),
+      ));
+    }
+  });
+
+  const join = panel("Beitreten", "CLIENT", [
+    h("div", { class: "field" }, h("label", null, "Einladungen"), invitesHost),
+    h("div", { class: "field", style: "margin-top:18px" }, h("label", null, "Lobby-Code"), h("div", { class: "row" }, codeIn, joinBtn)),
+    h("div", { class: "mono mute", style: "font-size:11.5px;margin-top:8px" }, "TIPP: Code eines Freundes eingeben oder in der Freundesliste auf „Beitreten“ klicken."),
+  ], { cls: "cyan" });
+
+  return h("div", { class: "grid stagger" },
+    h("div", { class: "c-4" }, create),
+    h("div", { class: "c-4" }, join),
+    h("div", { class: "c-4" }, friendsPanel(false, () => void doJoin("NL-7F3K-Q9ZD"))),
+  );
+}
+
+// ------------------------------------------------------------------ Freundesliste
+function friendsPanel(inviteMode: boolean, onJoin?: (f: Friend) => void): HTMLElement {
+  const search = h("input", { class: "input", placeholder: "Freund suchen …" }) as HTMLInputElement;
+  const listHost = h("div", { class: "friends" }, h("div", { class: "empty" }, "Lade Steam-Freunde …"));
+  let friends: Friend[] = [];
+  const order: Friend["status"][] = ["in-nl", "online", "ingame", "away", "offline"];
+  const paint = () => {
+    clear(listHost);
+    const q = search.value.toLowerCase();
+    const list = friends.filter((f) => f.name.toLowerCase().includes(q)).sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
+    if (!list.length) { listHost.append(h("div", { class: "empty" }, "Keine Treffer")); return; }
+    for (const f of list) {
+      const inLobby = state.lobby?.players.some((p) => p.steamId === f.steamId);
+      let action: HTMLElement | null = null;
+      if (inviteMode && f.status !== "offline") {
+        action = button(inLobby ? "Eingeladen" : "Einladen", { variant: inLobby ? "ghost sm" : "cyan sm", icon: inLobby ? "check" : "plus", disabled: inLobby, onClick: async () => { await bridge.invite(f.steamId); } });
+      } else if (!inviteMode && f.status === "in-nl") {
+        action = button("Beitreten", { variant: "cyan sm", icon: "link", onClick: () => onJoin?.(f) });
+      }
+      listHost.append(h("div", { class: `list-row friend st-${f.status}` },
+        h("span", { class: "fav" }, avatar(f.name, f.hue, 32), h("i", { class: "fdot" })),
+        h("div", { class: "grow" }, h("div", { class: "fname" }, f.name), h("div", { class: "fstat mono" }, f.game ?? STATUS_TXT[f.status])),
+        action,
+      ));
+    }
+  };
+  search.addEventListener("input", paint);
+  void bridge.getFriends().then((f) => { friends = f; paint(); });
+  if (inviteMode) onLeave(subscribe(() => paint()));
+  return panel("Steam-Freunde", `${inviteMode ? "EINLADEN" : "ONLINE"}`, [search, h("div", { style: "margin-top:12px" }, listHost)]);
+}
+
+// ------------------------------------------------------------------ Lobby aktiv
+let slotsHost: HTMLElement | null = null;
+let headerHost: HTMLElement | null = null;
+
+function lobbyView(): HTMLElement {
+  const l = state.lobby!;
+  slotsHost = h("div", { class: "slots" });
+  headerHost = h("div", { class: "lobby-head", "data-augmented-ui": "tl-clip br-clip border" });
+  updateSlots();
+
+  const leave = button("Lobby verlassen", { variant: "danger", icon: "exit", onClick: async () => {
+    await bridge.leaveLobby();
+    update({ lobby: null, netbridge: "off" });
+    toast("Lobby", "Verlassen", "info");
+  } });
+  const start = button("Weiter zu JACK IN", { variant: "primary", icon: "bolt", onClick: () => navigate("start") });
+
+  return h("div", { class: "grid stagger" },
+    h("div", { class: "c-12" }, headerHost),
+    h("div", { class: "c-8 stack" },
+      panel("Spieler", `${l.isHost ? "DU BIST HOST" : "CLIENT"}`, [slotsHost], { barcode: true }),
+      h("div", { class: "row" }, h("div", { class: "btn-wrap" }, start), leave),
+    ),
+    h("div", { class: "c-4" }, l.isHost ? friendsPanel(true) : panel("Rechte", "VOM HOST", [
+      h("div", { class: "kv" },
+        h("dt", null, "Menü an anderen"), h("dd", null, "Nur mit Freigabe"),
+        h("dt", null, "Welt (Zeit/Wetter)"), h("dd", null, "Nur Host"),
+        h("dt", null, "Spaß-Effekte"), h("dd", null, toggle("auf mich zulassen", true, () => {}))),
+    ])),
+  );
+}
+
+function updateSlots() {
+  const l = state.lobby;
+  if (!l || !slotsHost || !headerHost) return;
+  clear(headerHost);
+  headerHost.append(
+    h("div", { class: "lh-code" }, h("span", { class: "lbl-sm" }, "LOBBY-CODE"), h("div", { class: "code mono" }, l.code)),
+    button("", { variant: "ghost sm", icon: "copy", tip: "Code kopieren", onClick: () => { void navigator.clipboard?.writeText(l.code).catch(() => {}); toast("Kopiert", l.code, "ok", 2500); } }),
+    h("div", { class: "lh-sep" }),
+    h("div", { class: "lh-item" }, h("span", { class: "lbl-sm" }, "MODUS"), h("b", null, l.options.mode === "freeroam" ? "FREE ROAM" : "STORY-KOOP")),
+    h("div", { class: "lh-item" }, h("span", { class: "lbl-sm" }, "SPIELER"), h("b", { class: "num" }, `${l.players.filter((p) => p.state === "connected").length}/${l.options.maxPlayers}`)),
+    h("div", { class: "lh-item" }, h("span", { class: "lbl-sm" }, "PVP"), l.options.pvp ? chip("AN", "err") : chip("AUS", "ok")),
+    h("div", { class: "lh-item" }, h("span", { class: "lbl-sm" }, "VERSION"), h("b", { class: "num" }, "3.0.88 · NL 0.1.0")),
+    h("span", { class: "grow" }),
+    chip("P2P · STEAM RELAY", "info"),
+  );
+  clear(slotsHost);
+  for (let i = 0; i < l.options.maxPlayers; i++) {
+    const p = l.players[i];
+    slotsHost.append(p ? playerSlot(p, i, l.isHost) : h("div", { class: "slot empty-slot" },
+      h("span", { class: "slot-idx mono" }, String(i + 1).padStart(2, "0")),
+      h("span", { class: "mono mute" }, "FREIER SLOT"),
+      l.isHost ? h("span", { class: "mono mute", style: "margin-left:auto;font-size:11px" }, "→ FREUND EINLADEN") : null));
+  }
+}
+
+function playerSlot(p: LobbyPlayer, i: number, isHost: boolean): HTMLElement {
+  const stateChip =
+    p.state === "connected" ? null :
+    p.state === "invited" ? chip("EINLADUNG GESENDET", "info busy") : chip("VERBINDET …", "warn busy");
+  return h("div", { class: `slot ${p.self ? "self" : ""} ${p.state}` },
+    h("span", { class: "slot-idx mono" }, String(i + 1).padStart(2, "0")),
+    avatar(p.name, p.hue, 38),
+    h("div", { class: "grow" },
+      h("div", { class: "pname" }, p.name, p.self ? h("span", { class: "mono mute", style: "font-size:11px;margin-left:8px" }, "(DU)") : null),
+      h("div", { class: "row", style: "gap:8px;margin-top:2px" },
+        h("span", { class: `role ${p.role === "HOST" ? "host" : ""}` }, p.role === "HOST" ? icon("crown") : null, p.role),
+        stateChip),
+    ),
+    p.state === "connected" && !p.self ? pingBars(p.ping) : p.self ? h("span", { class: "mono mute", style: "font-size:12px" }, "LOKAL") : null,
+    isHost && !p.self ? button("", { variant: "ghost sm", icon: "kick", tip: "Spieler kicken", onClick: () => bridge.kick(p.steamId) }) : null,
+  );
+}

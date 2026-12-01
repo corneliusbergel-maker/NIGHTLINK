@@ -1,0 +1,373 @@
+// MockBridge: simuliert Steam, Spielerkennung, Installer, Lobby und Spielstart für den Prototyp.
+// Alle Namen sind erfunden. Versionen entsprechen dem Stand aus docs/ARCHITECTURE.md.
+import type {
+  Bridge, DetectionSource, Friend, GameInstall, Invite, Lobby, LobbyEvent, LobbyOptions, LobbyPlayer,
+  LaunchStep, LogLevel, LogLine, LogSource, ModDep, ModState, ScanProgress, SystemCheck,
+} from "./bridge";
+import { sleep, timeStr } from "./dom";
+
+export type Scenario = "standard" | "ready" | "nosteam" | "nogame" | "xbox" | "patch";
+
+export const SCENARIOS: { id: Scenario; label: string; desc: string }[] = [
+  { id: "standard", label: "Erster Start", desc: "Steam + GOG gefunden, Xbox erkannt, einige Mods fehlen" },
+  { id: "ready", label: "Alles bereit", desc: "Alle Abhängigkeiten aktuell" },
+  { id: "nosteam", label: "Steam aus", desc: "Steam-Client läuft nicht" },
+  { id: "nogame", label: "Kein Spiel", desc: "Automatische Erkennung findet nichts → Tiefen-Scan" },
+  { id: "xbox", label: "Nur Xbox", desc: "Nur die nicht unterstützte Xbox-Version vorhanden" },
+  { id: "patch", label: "Neuer Patch", desc: "Spiel-Update, Frameworks noch nicht kompatibel" },
+];
+
+const GAME_VER = "3.0.88.46235";
+const CHECKS_OK = [
+  { label: "bin\\x64", ok: true }, { label: "archive\\pc\\content", ok: true }, { label: "r6", ok: true }, { label: "engine", ok: true },
+];
+
+const STEAM_INSTALL: GameInstall = {
+  id: "steam-1", store: "STEAM", path: "D:\\SteamLibrary\\steamapps\\common\\Cyberpunk 2077",
+  exeVersion: GAME_VER, patch: "2.5", phantomLiberty: true, checks: CHECKS_OK, supported: true,
+  detectedBy: "Steam · libraryfolders.vdf (AppID 1091500)",
+};
+const GOG_INSTALL: GameInstall = {
+  id: "gog-1", store: "GOG", path: "C:\\GOG Games\\Cyberpunk 2077",
+  exeVersion: GAME_VER, patch: "2.5", phantomLiberty: false, checks: CHECKS_OK, supported: true,
+  detectedBy: "GOG Galaxy · Registry",
+};
+const XBOX_INSTALL: GameInstall = {
+  id: "xbox-1", store: "XBOX", path: "C:\\XboxGames\\Cyberpunk 2077\\Content",
+  exeVersion: "2.5.2.0", patch: "2.5", phantomLiberty: true,
+  checks: [{ label: "bin\\x64\\Cyberpunk2077.exe", ok: false }, { label: "archive\\pc\\content", ok: true }, { label: "r6", ok: true }, { label: "engine", ok: true }],
+  supported: false,
+  reason: "RED4ext und Cyber Engine Tweaks unterstützen die Xbox-/Microsoft-Store-Version nicht (RED4ext Issue #159). NIGHTLINK funktioniert mit Steam, GOG und Epic.",
+  detectedBy: "Xbox-App · XboxGames-Ordner",
+};
+const PATCH_INSTALL: GameInstall = {
+  ...STEAM_INSTALL, exeVersion: "3.0.89.10422", patch: "2.6 (?)", supported: false,
+  reason: "Spiel-Update erkannt: 3.0.89.10422 ist noch nicht im Kompatibilitäts-Manifest. RED4ext/CET müssen erst aktualisiert werden. Bitte später erneut prüfen.",
+};
+
+const FRIENDS: Friend[] = [
+  { steamId: "76561198000000101", name: "Glitchfox", status: "in-nl", game: "NIGHTLINK // Lobby", hue: 12 },
+  { steamId: "76561198000000102", name: "Kowalski_77", status: "online", hue: 190 },
+  { steamId: "76561198000000103", name: "nyx", status: "online", hue: 280 },
+  { steamId: "76561198000000104", name: "Razorwire", status: "ingame", game: "Spielt etwas anderes", hue: 50 },
+  { steamId: "76561198000000105", name: "dataghost", status: "away", hue: 140 },
+  { steamId: "76561198000000106", name: "Mira.exe", status: "online", hue: 330 },
+  { steamId: "76561198000000107", name: "Tomasz_K", status: "offline", hue: 220 },
+  { steamId: "76561198000000108", name: "chromeheart", status: "offline", hue: 0 },
+];
+
+function deps(s: Scenario): ModDep[] {
+  const all = s === "ready";
+  const d: ModDep[] = [
+    { id: "red4ext", name: "RED4ext", repo: "wopss/RED4ext", license: "MIT", installed: "1.31.1", target: "1.31.1", status: "ok" },
+    { id: "cet", name: "Cyber Engine Tweaks", repo: "maximegmd/CyberEngineTweaks", license: "GPL-3.0*", installed: "1.38.1", target: "1.38.1", status: "ok" },
+    { id: "redscript", name: "redscript", repo: "jac3km4/redscript", license: "MIT", installed: all ? "1.0.2" : "1.0.1", target: "1.0.2", status: all ? "ok" : "outdated" },
+    { id: "codeware", name: "Codeware", repo: "psiberx/cp2077-codeware", license: "MIT", installed: all ? "1.21.6" : "1.21.4", target: "1.21.6", status: all ? "ok" : "outdated" },
+    { id: "archivexl", name: "ArchiveXL", repo: "psiberx/cp2077-archive-xl", license: "MIT", installed: all ? "1.28.13" : null, target: "1.28.13", status: all ? "ok" : "missing" },
+    { id: "tweakxl", name: "TweakXL", repo: "psiberx/cp2077-tweak-xl", license: "MIT", installed: "1.12.2", target: "1.12.2", status: "ok" },
+    { id: "nightlink", name: "NIGHTLINK Core + Menu", repo: "corneliusbergel-maker/NIGHTLINK", license: "MIT", installed: all ? "0.1.0" : null, target: "0.1.0", status: all ? "ok" : "missing", own: true },
+  ];
+  return d;
+}
+
+export class MockBridge implements Bridge {
+  readonly isMock = true;
+  private lobbyCbs: ((e: LobbyEvent) => void)[] = [];
+  private logCbs: ((l: LogLine) => void)[] = [];
+  private logs: LogLine[] = [];
+  private lobby: Lobby | null = null;
+  private modState: ModState;
+  private timers: number[] = [];
+
+  constructor(public scenario: Scenario) {
+    this.modState = {
+      deps: deps(scenario),
+      backups: [
+        { id: "bk-20261128-2114", created: "28.11.2026 21:14", label: "Vor Installation RED4ext 1.31.1, CET 1.38.1", files: 214, size: 38_400_000 },
+        { id: "bk-20261102-1830", created: "02.11.2026 18:30", label: "Vor Installation TweakXL 1.12.2", files: 12, size: 4_100_000 },
+      ],
+      cetOverlayKey: "POS1 (Home)",
+    };
+    this.seedLogs();
+    // Laufende Hintergrund-Logs, damit der Log-Viewer „lebt“
+    this.timers.push(window.setInterval(() => this.ambientLog(), 3500));
+  }
+
+  dispose() { this.timers.forEach((t) => clearInterval(t)); this.timers = []; }
+
+  steamUser() { return { name: "Du", steamId: "76561198000000001", online: this.scenario !== "nosteam" }; }
+
+  // ---------------- Logging ----------------
+  private log(level: LogLevel, src: LogSource, msg: string) {
+    const l: LogLine = { ts: timeStr(), level, src, msg };
+    this.logs.push(l);
+    if (this.logs.length > 800) this.logs.shift();
+    this.logCbs.forEach((cb) => cb(l));
+  }
+  private seedLogs() {
+    const seed: [LogLevel, LogSource, string][] = [
+      ["INFO", "LAUNCHER", "NIGHTLINK Launcher 0.1.0 (Prototyp) gestartet"],
+      ["DEBUG", "LAUNCHER", "WebView2 Runtime 131.0.2903.86"],
+      ["INFO", "LAUNCHER", "Manifest geladen: installer/dependencies.json (manifestVersion 1)"],
+      ["INFO", "LAUNCHER", `Steam-Client: ${this.scenario === "nosteam" ? "nicht gefunden" : "läuft (PID 6120)"}`],
+      ["DEBUG", "LAUNCHER", "Erkennung: Steam libraryfolders.vdf → 2 Bibliotheken"],
+      ["DEBUG", "LAUNCHER", "Erkennung: GOG Registry HKLM\\SOFTWARE\\WOW6432Node\\GOG.com\\Games\\1423049311"],
+      ["WARN", "LAUNCHER", "Erkennung: Xbox-Installation gefunden, nicht unterstützt (kein Cyberpunk2077.exe)"],
+    ];
+    for (const [lv, src, m] of seed) this.log(lv, src, m);
+  }
+  private ambientLog() {
+    const pool: [LogLevel, LogSource, string][] = [
+      ["DEBUG", "LAUNCHER", "Heartbeat: UI ↔ Host OK (2 ms)"],
+      ["DEBUG", "NETBRIDGE", "SteamAPI_RunCallbacks()"],
+      ["INFO", "NETBRIDGE", "Relay-Netzwerk bereit (SDR)"],
+      ["DEBUG", "LAUNCHER", "Manifest-Prüfung: keine Änderung"],
+    ];
+    if (this.lobby) pool.push(["DEBUG", "NETBRIDGE", `P2P: ${this.lobby.players.filter((p) => p.state === "connected").length} Verbindungen, 0 Verluste`]);
+    const p = pool[Math.floor(Math.random() * pool.length)];
+    this.log(p[0], p[1], p[2]);
+  }
+  getLogs() { return [...this.logs]; }
+  onLog(cb: (l: LogLine) => void) { this.logCbs.push(cb); return () => { this.logCbs = this.logCbs.filter((x) => x !== cb); }; }
+  async exportLogs() {
+    await sleep(700);
+    const d = new Date();
+    const name = `nightlink-logs-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}-${timeStr(d).replace(/:/g, "").slice(0, 4)}.zip`;
+    this.log("INFO", "LAUNCHER", `Logs exportiert: Desktop\\${name}`);
+    return name;
+  }
+  openFolder(kind: string) { this.log("INFO", "LAUNCHER", `Ordner öffnen: ${kind}`); }
+  window(cmd: string) { this.log("DEBUG", "LAUNCHER", `Fenster: ${cmd} (im Prototyp ohne Wirkung)`); }
+
+  // ---------------- Systemcheck ----------------
+  async systemChecks(): Promise<SystemCheck[]> {
+    const s = this.scenario;
+    const inst = s === "nogame" ? null : s === "xbox" ? XBOX_INSTALL : s === "patch" ? PATCH_INSTALL : STEAM_INSTALL;
+    const modsOk = s === "ready";
+    return [
+      { id: "steam", label: "Steam-Client", value: s === "nosteam" ? "NICHT GESTARTET" : "LÄUFT · ANGEMELDET", status: s === "nosteam" ? "err" : "ok" },
+      { id: "game", label: "Spielinstallation", value: inst ? "GEFUNDEN" : "NICHT GEFUNDEN", status: inst ? "ok" : "err" },
+      { id: "source", label: "Quelle", value: inst ? inst.store + (s === "standard" ? " (+ GOG, XBOX)" : "") : "—", status: inst ? (inst.store === "XBOX" ? "err" : "ok") : "warn" },
+      { id: "version", label: "Spielversion", value: inst?.exeVersion ? `${inst.exeVersion} · PATCH ${inst.patch}` : "—", status: !inst ? "warn" : inst.supported ? "ok" : s === "patch" ? "warn" : "err" },
+      { id: "dlc", label: "Phantom Liberty", value: inst?.phantomLiberty ? "INSTALLIERT" : "NICHT ERKANNT", status: "ok" },
+      { id: "mods", label: "Mod-Frameworks", value: modsOk ? "7/7 AKTUELL" : "3/7 AKTUELL · 4 AKTION NÖTIG", status: modsOk ? "ok" : "warn" },
+      { id: "runtime", label: "WebView2 / Netz", value: "OK · GITHUB ERREICHBAR", status: "ok" },
+    ];
+  }
+
+  // ---------------- Spielerkennung ----------------
+  async detectInstalls() {
+    await sleep(500);
+    const s = this.scenario;
+    const installs: GameInstall[] =
+      s === "nogame" ? [] : s === "xbox" ? [XBOX_INSTALL] : s === "patch" ? [PATCH_INSTALL] :
+      s === "ready" ? [STEAM_INSTALL] : [STEAM_INSTALL, GOG_INSTALL, XBOX_INSTALL];
+    const has = (st: string) => installs.filter((i) => i.store === st).length;
+    const sources: DetectionSource[] = [
+      { id: "steam", label: "Steam", detail: "libraryfolders.vdf · AppID 1091500", status: has("STEAM") ? "found" : "none", count: has("STEAM") },
+      { id: "gog", label: "GOG / Galaxy", detail: "Registry GOG.com\\Games", status: has("GOG") ? "found" : "none", count: has("GOG") },
+      { id: "epic", label: "Epic Games", detail: "ProgramData\\Epic\\…\\Manifests\\*.item", status: "none", count: 0 },
+      { id: "xbox", label: "Xbox-App / MS Store", detail: "XboxGames-Ordner + Registry", status: has("XBOX") ? "found" : "none", count: has("XBOX") },
+      { id: "heroic", label: "Heroic Launcher", detail: "%APPDATA%\\heroic\\…", status: "skipped", count: 0 },
+      { id: "playnite", label: "Playnite", detail: "%APPDATA%\\Playnite\\library", status: "skipped", count: 0 },
+    ];
+    return { sources, installs };
+  }
+
+  async scanDrives(onProgress: (p: ScanProgress) => void, signal: AbortSignal) {
+    const drives = ["C:", "D:", "E:"];
+    const dirs = ["Program Files", "Games", "SteamLibrary\\steamapps\\common", "Users\\Public", "Spiele", "Epic Games", "GOG Games", "Modding", "Backup"];
+    const found: GameInstall[] = [];
+    let n = 0;
+    for (let d = 0; d < drives.length; d++) {
+      for (let i = 0; i < 40; i++) {
+        if (signal.aborted) throw new DOMException("Abgebrochen", "AbortError");
+        n += 37 + Math.floor(Math.random() * 60);
+        const pct = ((d * 40 + i + 1) / (drives.length * 40)) * 100;
+        if (d === 1 && i === 22 && this.scenario === "nogame") {
+          found.push({ ...STEAM_INSTALL, id: "scan-1", store: "OTHER", path: "E:\\Spiele\\Cyberpunk 2077", detectedBy: "Tiefen-Scan" });
+        }
+        onProgress({ drive: drives[d], currentPath: `${drives[d]}\\${dirs[(i + d) % dirs.length]}\\…`, scannedDirs: n, found: found.length, percent: pct });
+        await sleep(45);
+      }
+    }
+    this.log("INFO", "LAUNCHER", `Tiefen-Scan beendet: ${n} Ordner, ${found.length} Treffer`);
+    return found;
+  }
+
+  async pickFolder() {
+    await sleep(400);
+    this.log("INFO", "LAUNCHER", "Ordnerauswahl: E:\\Spiele\\Cyberpunk 2077");
+    return { ...STEAM_INSTALL, id: "manual-1", store: "OTHER" as const, path: "E:\\Spiele\\Cyberpunk 2077", detectedBy: "Manuell gewählt" };
+  }
+
+  async validateDropped(fileName: string, path: string) {
+    await sleep(500);
+    if (fileName.toLowerCase() !== "cyberpunk2077.exe") throw new Error(`„${fileName}“ ist nicht Cyberpunk2077.exe`);
+    this.log("INFO", "LAUNCHER", `Drag & Drop: ${path || fileName} validiert`);
+    return { ...STEAM_INSTALL, id: "drop-" + Date.now(), store: "OTHER" as const, path: path || "F:\\Games\\Cyberpunk 2077", detectedBy: "Drag & Drop" };
+  }
+
+  // ---------------- Mods ----------------
+  async getMods() { await sleep(250); return structuredClone(this.modState); }
+
+  async installDeps(ids: string[], onProgress: (id: string, phase: "download" | "backup" | "extract" | "verify" | "done", pct: number, log: string) => void) {
+    const bk = { id: "bk-" + Date.now(), created: new Date().toLocaleString("de-DE").slice(0, 17).replace(",", ""), label: "Vor Installation: " + ids.join(", "), files: 0, size: 0 };
+    for (const id of ids) {
+      const dep = this.modState.deps.find((d) => d.id === id)!;
+      const zip = `${dep.name.replace(/\s/g, "")}-${dep.target}.zip`;
+      onProgress(id, "download", 0, `↓ github.com/${dep.repo}/releases → ${zip}`);
+      for (let p = 0; p <= 100; p += 10) { onProgress(id, "download", p, ""); await sleep(55); }
+      onProgress(id, "backup", 100, `⧉ Backup: ${Math.floor(Math.random() * 20) + 3} Dateien gesichert`);
+      bk.files += 8; bk.size += 2_300_000;
+      await sleep(250);
+      onProgress(id, "extract", 100, `⇲ Entpacke ${zip} → Spielordner`);
+      await sleep(300);
+      onProgress(id, "verify", 100, `✓ Prüfsummen OK (SHA-256)`);
+      await sleep(200);
+      dep.installed = dep.target; dep.status = "ok";
+      onProgress(id, "done", 100, `${dep.name} ${dep.target} installiert`);
+      this.log("INFO", "LAUNCHER", `Installiert: ${dep.name} ${dep.target}`);
+    }
+    if (ids.includes("cet") || ids.includes("nightlink")) this.log("INFO", "LAUNCHER", "CET bindings.json: overlay_key = POS1 (Insert reserviert für NIGHTLINK)");
+    this.modState.backups.unshift(bk);
+  }
+
+  async uninstallAll(onLog: (l: string) => void) {
+    const steps = ["NIGHTLINK-Dateien entfernen (37)", "Abhängigkeiten entfernen (214 Dateien)", "Backup bk-20261102-1830 wiederherstellen", "Prüfe Originalzustand", "Fertig: Spielordner im Originalzustand"];
+    for (const s of steps) { onLog(s); await sleep(450); }
+    this.modState.deps.forEach((d) => { d.installed = null; d.status = "missing"; });
+    this.log("WARN", "LAUNCHER", "Deinstallation abgeschlossen, Originalzustand wiederhergestellt");
+  }
+  async restoreBackup(id: string) { await sleep(900); this.log("INFO", "LAUNCHER", `Backup ${id} wiederhergestellt`); }
+  async deleteBackup(id: string) { await sleep(200); this.modState.backups = this.modState.backups.filter((b) => b.id !== id); this.log("INFO", "LAUNCHER", `Backup ${id} gelöscht`); }
+
+  // ---------------- Lobby ----------------
+  async getFriends() { await sleep(300); return this.scenario === "nosteam" ? [] : FRIENDS.map((f) => ({ ...f })); }
+  async getInvites(): Promise<Invite[]> {
+    if (this.scenario === "nosteam") return [];
+    return [{ id: "inv-1", from: FRIENDS[0], code: "NL-7F3K-Q9ZD", mode: "freeroam" }];
+  }
+  onLobby(cb: (e: LobbyEvent) => void) { this.lobbyCbs.push(cb); }
+  private emit(e: LobbyEvent) { this.lobbyCbs.forEach((cb) => cb(e)); }
+  private self(): LobbyPlayer { return { steamId: "76561198000000001", name: "Du", role: "HOST", ping: 0, state: "connected", self: true, hue: 50 }; }
+
+  async createLobby(opts: LobbyOptions) {
+    if (this.scenario === "nosteam") throw new Error("Steam läuft nicht. Starte Steam und versuche es erneut.");
+    this.log("INFO", "NETBRIDGE", "netbridge gestartet (AppID 480, PID 9932)");
+    await sleep(700);
+    this.lobby = { code: "NL-" + rnd4() + "-" + rnd4(), options: opts, players: [this.self()], isHost: true };
+    this.log("INFO", "NETBRIDGE", `Lobby erstellt ${this.lobby.code} (FriendsOnly, max ${opts.maxPlayers}, nl_proto=1)`);
+    this.startPingSim();
+    return structuredClone(this.lobby);
+  }
+
+  async invite(steamId: string) {
+    if (!this.lobby) return;
+    const f = FRIENDS.find((x) => x.steamId === steamId)!;
+    if (this.lobby.players.some((p) => p.steamId === steamId)) return;
+    this.lobby.players.push({ steamId, name: f.name, role: "SPIELER", ping: null, state: "invited", hue: f.hue });
+    this.log("INFO", "NETBRIDGE", `InviteUserToLobby → ${f.name}`);
+    this.emit({ type: "update", lobby: structuredClone(this.lobby) });
+    // Simulation: Kowalski_77 hat eine alte Spielversion → Beitritt wird abgelehnt
+    const mismatch = f.name === "Kowalski_77";
+    await sleep(1800 + Math.random() * 1200);
+    if (!this.lobby) return;
+    const p = this.lobby.players.find((x) => x.steamId === steamId);
+    if (!p) return;
+    if (mismatch) {
+      this.lobby.players = this.lobby.players.filter((x) => x.steamId !== steamId);
+      this.log("WARN", "NETBRIDGE", `Beitritt abgelehnt: ${f.name} nl_game=3.0.80.51928 ≠ ${GAME_VER}`);
+      this.emit({ type: "rejected", name: f.name, reason: `Spielversion passt nicht: ${f.name} hat 3.0.80.51928 (Patch 2.31), Host hat ${GAME_VER} (Patch 2.5).` });
+      this.emit({ type: "update", lobby: structuredClone(this.lobby) });
+      return;
+    }
+    p.state = "joining";
+    this.emit({ type: "update", lobby: structuredClone(this.lobby) });
+    await sleep(1100);
+    if (!this.lobby) return;
+    p.state = "connected";
+    p.ping = 30 + Math.floor(Math.random() * 60);
+    this.log("INFO", "NETBRIDGE", `P2P verbunden: ${f.name} (Relay, ${p.ping} ms)`);
+    this.emit({ type: "update", lobby: structuredClone(this.lobby) });
+  }
+
+  async kick(steamId: string) {
+    if (!this.lobby) return;
+    const p = this.lobby.players.find((x) => x.steamId === steamId);
+    this.lobby.players = this.lobby.players.filter((x) => x.steamId !== steamId);
+    this.log("WARN", "NETBRIDGE", `Spieler gekickt: ${p?.name}`);
+    this.emit({ type: "update", lobby: structuredClone(this.lobby) });
+  }
+
+  async joinLobby(code: string) {
+    if (this.scenario === "nosteam") throw new Error("Steam läuft nicht.");
+    const norm = code.trim().toUpperCase();
+    if (!/^NL-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(norm)) throw new Error("Ungültiger Lobby-Code. Format: NL-XXXX-XXXX");
+    this.log("INFO", "NETBRIDGE", `JoinLobby ${norm}`);
+    await sleep(1200);
+    if (norm === "NL-0000-0000") throw new Error("Lobby nicht gefunden oder voll.");
+    const host = FRIENDS[0];
+    this.lobby = {
+      code: norm, isHost: false,
+      options: { mode: "freeroam", maxPlayers: 4, pvp: false, rights: "trusted", allowFun: true },
+      players: [
+        { steamId: host.steamId, name: host.name, role: "HOST", ping: 42, state: "connected", hue: host.hue },
+        { ...this.self(), role: "SPIELER", ping: 0 },
+        { steamId: FRIENDS[5].steamId, name: FRIENDS[5].name, role: "SPIELER", ping: 67, state: "connected", hue: FRIENDS[5].hue },
+      ],
+    };
+    this.log("INFO", "NETBRIDGE", `Lobby beigetreten: ${norm}, Host ${host.name}, Versionen identisch`);
+    this.startPingSim();
+    return structuredClone(this.lobby);
+  }
+
+  async leaveLobby() {
+    this.lobby = null;
+    this.log("INFO", "NETBRIDGE", "Lobby verlassen, P2P-Sessions geschlossen");
+  }
+
+  private startPingSim() {
+    this.timers.push(window.setInterval(() => {
+      if (!this.lobby) return;
+      let changed = false;
+      for (const p of this.lobby.players) {
+        if (p.state === "connected" && !p.self && p.ping !== null) {
+          p.ping = Math.max(12, Math.min(180, p.ping + Math.round((Math.random() - 0.5) * 14)));
+          changed = true;
+        }
+      }
+      if (changed) this.emit({ type: "update", lobby: structuredClone(this.lobby) });
+    }, 1500));
+  }
+
+  // ---------------- Spielstart ----------------
+  async launch(withLobby: boolean, onStep: (i: number, step: LaunchStep, state: "run" | "ok" | "err") => void) {
+    const steps: LaunchStep[] = [
+      { id: "compat", label: "Kompatibilität prüfen", detail: `Spiel ${GAME_VER} ↔ Manifest · 7/7 Mods aktuell` },
+      { id: "netbridge", label: "netbridge starten", detail: withLobby ? "AppID 480 · SteamAPI_Init OK · PID 9932" : "übersprungen (Solo)" },
+      { id: "lobby", label: "Lobby synchronisieren", detail: withLobby ? "nl_proto=1 · Versionen identisch" : "übersprungen (Solo)" },
+      { id: "game", label: "Spiel starten", detail: "steam://rungameid/1091500" },
+      { id: "core", label: "Warte auf NIGHTLINK Core", detail: "Named Pipe \\\\.\\pipe\\nightlink-14872 verbunden" },
+      { id: "online", label: withLobby ? "Verbunden" : "Bereit", detail: withLobby ? "Remote-Spieler werden geladen" : "Mod-Menü: Taste EINFG" },
+    ];
+    for (let i = 0; i < steps.length; i++) {
+      onStep(i, steps[i], "run");
+      await sleep(i === 3 ? 1600 : i === 4 ? 1400 : 700);
+      if (this.scenario === "nosteam" && steps[i].id === "netbridge" && withLobby) {
+        onStep(i, { ...steps[i], detail: "SteamAPI_Init fehlgeschlagen: Steam läuft nicht" }, "err");
+        this.log("ERROR", "NETBRIDGE", "SteamAPI_Init() == false (Steam-Client nicht aktiv)");
+        throw new Error("Steam läuft nicht");
+      }
+      onStep(i, steps[i], "ok");
+      this.log("INFO", i === 1 || i === 2 ? "NETBRIDGE" : i === 4 ? "CORE" : "LAUNCHER", `${steps[i].label}: ${steps[i].detail}`);
+    }
+  }
+}
+
+function rnd4() {
+  const a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let s = "";
+  for (let i = 0; i < 4; i++) s += a[Math.floor(Math.random() * a.length)];
+  return s;
+}

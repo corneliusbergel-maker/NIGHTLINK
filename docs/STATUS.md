@@ -5,8 +5,8 @@
 ## Phasen
 | Phase | Inhalt | Status |
 |---|---|---|
-| 0 | Analyse & Plan | ✅ fertig, **wartet auf deine Freigabe** |
-| 1 | Launcher-HTML-Prototyp | ⏳ |
+| 0 | Analyse & Plan | ✅ fertig, freigegeben |
+| 1 | Launcher-HTML-Prototyp | ✅ fertig, **wartet auf dein Design-Feedback** |
 | 2 | Launcher fertig (.exe) | ⏳ |
 | 3 | Mod-Menü Singleplayer | ⏳ |
 | 4 | netbridge + Lobby | ⏳ |
@@ -22,12 +22,26 @@
 - ✅ Protokoll-Entwurf → `shared/PROTOCOL.md`
 - ✅ Abhängigkeits-Manifest (Entwurf) → `installer/dependencies.json`
 
-## Offene Entscheidungen (brauchen dein OK)
-1. Eigene Sync-Logik statt CyberpunkMP (Lizenz verbietet Konkurrenzprodukte)
-2. netbridge in C# + Steamworks.NET statt C++ (Repo ist öffentlich, SDK darf nicht ins Repo)
-3. Insert-Hotkey über Codeware-Callback statt eigenem RED4ext-Input-Hook
-4. Xbox-Version: nur erkennen + Hinweis (RED4ext unterstützt sie nicht)
-5. Lizenz für NIGHTLINK (Vorschlag MIT) und ob das Repo öffentlich bleibt
+## Phase 1 – Ergebnisse
+- ✅ Klickbarer Prototyp aller Screens: `launcher/ui/dist/index.html` (eine Datei, offline)
+  - Boot-Screen mit Systemcheck
+  - 01 Spiel-Ordner (Installationen, Tiefen-Scan, Ordnerwahl, Drag & Drop, Erkennungsquellen)
+  - 02 Mods (Abhängigkeiten, Installieren/Aktualisieren/Reparieren/Deinstallieren mit Halten-Bestätigung, Backups, Protokoll)
+  - 03 Lobby (Erstellen, Beitreten per Einladung/Code/Freund, Freundesliste, Spieler mit Ping, Kick, Versions-Ablehnung)
+  - 04 Start („JACK IN“, Solo-Start, Bereitschafts-Check, Startsequenz)
+  - 05 System (Einstellungen, Log-Viewer mit Filtern, ZIP-Export)
+- ✅ 6 Prototyp-Szenarien: Erster Start, Alles bereit, Steam aus, Kein Spiel, Nur Xbox, Neuer Patch
+- ✅ Effekte: Glitch, Scanlines, Tippmaschine, Dekodieren, segmentierte Balken, eigene UI-Sounds (WebAudio), „Effekte reduzieren“, 3 Akzentfarben
+- ✅ TypeScript strikt typgeprüft. Playwright-Durchlauf aller Screens und Szenarien ohne JS-Fehler.
+- ✅ `src/bridge.ts` = Schnittstelle für Phase 2 (C#-Host ersetzt die MockBridge)
+- 🧪 Auf Windows/Edge noch nicht von dir angesehen
+
+## Entscheidungen (freigegeben am 2026-12-01)
+1. Eigene Sync-Logik statt CyberpunkMP ✅
+2. netbridge in C# + Steamworks.NET ✅
+3. Insert-Hotkey über Codeware-Callback ✅
+4. Xbox-Version: nur erkennen + Hinweis ✅
+5. Lizenz MIT, Repo bleibt öffentlich ✅
 
 ## Nicht verifiziert (wird in Phase 2/3 am echten Spiel geprüft)
 - Exe-Build-Nummer nach Hotfix 2.500.200

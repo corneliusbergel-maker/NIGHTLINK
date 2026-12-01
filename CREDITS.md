@@ -16,9 +16,9 @@ Cyberpunk 2077 und alle zugehörigen Marken gehören CD PROJEKT S.A.
 ## Eingebettet / übernommen
 | Projekt | Autor | Link | Lizenz | Was übernommen wird |
 |---|---|---|---|---|
-| augmented-ui 2.0.0 | James0x57 / PropJockey | https://github.com/propjockey/augmented-ui | BSD-2-Clause | CSS-Framework im Launcher (ab Phase 1) |
-| Steamworks.NET | Riley Labrecque | https://github.com/rlabrecque/Steamworks.NET | MIT | Steam-Anbindung der netbridge (ab Phase 4, falls ENTSCHEIDUNG 2 freigegeben) |
-| Rajdhani, Orbitron, Share Tech Mono | Indian Type Foundry / Matt McInerney / Carrois | Google Fonts | SIL OFL 1.1 | Launcher-Schriften (ab Phase 1) |
+| augmented-ui 2.0.0 | James0x57 / PropJockey | https://github.com/propjockey/augmented-ui | BSD-2-Clause | CSS-Framework im Launcher (Panels, Karten) |
+| Steamworks.NET | Riley Labrecque | https://github.com/rlabrecque/Steamworks.NET | MIT | Steam-Anbindung der netbridge (ab Phase 4) |
+| Rajdhani, Orbitron, Share Tech Mono | Indian Type Foundry / Matt McInerney / Carrois | via @fontsource (npm) | SIL OFL 1.1 | Launcher-Schriften (eingebettet als WOFF2) |
 | Codeware-Wiki-Beispiele | psiberx | https://github.com/psiberx/cp2077-codeware/wiki | MIT | Snippets für Callbacks, Entity-Spawn, Wetter (ab Phase 3) |
 | WolvenKit/cet-examples | RED Modding tools | https://github.com/WolvenKit/cet-examples | MIT | Lua-Beispielmuster (ab Phase 3) |
 | CyberpunkMP – nur MIT-Teile (`code/assets/redscript/Plugins`: Emotes, Mappins) | Tilted Phoques SRL | https://github.com/tiltedphoques/CyberpunkMP | MIT (nur diese Teile) | ggf. Referenz für Emotes/Mappins (Phase 5) |
@@ -34,4 +34,4 @@ Cyberpunk 2077 und alle zugehörigen Marken gehören CD PROJEKT S.A.
 | Design-Referenzen (CDPR-UI-Artists, GDC-Talk, UX-Kritiken) | Nur Inspiration, keine Assets |
 
 ## Lizenztexte
-Die vollständigen Lizenztexte der eingebetteten Komponenten liegen ab Phase 1 unter `licenses/`.
+Die vollständigen Lizenztexte der eingebetteten Komponenten liegen unter `licenses/`.

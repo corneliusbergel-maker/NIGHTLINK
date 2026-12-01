@@ -1,7 +1,7 @@
 # NIGHTLINK – Architektur (Phase 0)
 
-> Stand: 2026-12-01 · Status: **Entwurf, wartet auf Freigabe**
-> Grundlage: `docs/MASTER_PROMPT.md`. Abweichungen vom Master-Prompt sind unten als **ENTSCHEIDUNG** markiert und brauchen dein OK.
+> Stand: 2026-12-01 · Status: **freigegeben** (Nutzer-OK am 2026-12-01: ENTSCHEIDUNG 1–3, Xbox nur Hinweis, Lizenz MIT, Repo bleibt öffentlich)
+> Grundlage: `docs/MASTER_PROMPT.md`. Abweichungen vom Master-Prompt sind unten als **ENTSCHEIDUNG** markiert.
 
 ---
 
@@ -193,9 +193,9 @@ Details und spätere Einträge: `CREDITS.md`.
 - **Mod-Installation im Spielordner:** `bin\x64\plugins\cyber_engine_tweaks\mods\nightlink\`, `r6\scripts\nightlink\`, `red4ext\plugins\nightlink\`.
 - **Backup:** Vor jeder Installation werden alle Dateien gesichert, die überschrieben würden, nach `NIGHTLINK\backups\<zeitstempel>\` + `manifest.json` (Liste neu angelegter Dateien). „Deinstallieren“ löscht genau diese Dateien und stellt das Backup wieder her.
 
-## 8. Offene Fragen an dich
+## 8. Entscheidungen (freigegeben am 2026-12-01)
 
-1. **ENTSCHEIDUNG 1–3** (eigene Sync statt CyberpunkMP, netbridge in C#, Insert über Codeware): einverstanden?
-2. Xbox-Version: Reicht dir „erkennen + klare Meldung“?
-3. Lizenz für NIGHTLINK selbst (empfohlen: **MIT**; das Repo ist öffentlich)?
-4. Soll das Repo öffentlich bleiben? (Hinweis: Spacewar/480 ist für privates Spielen gedacht.)
+1. ENTSCHEIDUNG 1–3 (eigene Sync statt CyberpunkMP, netbridge in C# mit Steamworks.NET, Insert über Codeware): **ja**
+2. Xbox-Version: erkennen + klare Meldung: **ja**
+3. Lizenz NIGHTLINK: **MIT** (`LICENSE`)
+4. Repo bleibt **öffentlich**

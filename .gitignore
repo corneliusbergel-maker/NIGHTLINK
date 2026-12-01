@@ -14,3 +14,6 @@ logs/*
 !logs/.gitkeep
 # Steamworks SDK (darf nicht ins öffentliche Repo)
 netbridge/third_party/steamworks_sdk/
+
+# Ausnahme: gebauter Launcher-Prototyp (eine HTML-Datei) wird mitcommittet, damit man ihn ohne Build öffnen kann
+!launcher/ui/dist/

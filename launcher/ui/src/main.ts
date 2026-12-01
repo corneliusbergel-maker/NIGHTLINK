@@ -1,0 +1,200 @@
+// NIGHTLINK Launcher – Einstiegspunkt der UI.
+// Baut den App-Rahmen (Titelleiste, Navigation, Statusleiste), registriert die Screens und startet den Boot-Screen.
+import { h, clear, hex, timeStr } from "./dom";
+import { state, update, subscribe, setBridge, bridge, modsSummary } from "./state";
+import { registerScreen, navigate, onNavigate, allScreens } from "./router";
+import { MockBridge, SCENARIOS, type Scenario } from "./mock";
+import { LOGO_SVG, barcode } from "./ui";
+import { applySettings } from "./main-settings";
+import { bindGlobalSounds } from "./sound";
+import { toast } from "./toast";
+import { runBoot } from "./screens/boot";
+import { renderGame } from "./screens/game";
+import { renderMods, refreshMods } from "./screens/mods";
+import { renderLobby } from "./screens/lobby";
+import { renderStart } from "./screens/start";
+import { renderSettings } from "./screens/settings";
+
+registerScreen({ id: "game", idx: "01", title: "Spiel", sub: "Installationen", render: renderGame });
+registerScreen({ id: "mods", idx: "02", title: "Mods", sub: "Abhängigkeiten", render: renderMods });
+registerScreen({ id: "lobby", idx: "03", title: "Lobby", sub: "Crew & Freunde", render: renderLobby });
+registerScreen({ id: "start", idx: "04", title: "Jack In", sub: "Spiel starten", render: renderStart, cta: true });
+registerScreen({ id: "settings", idx: "05", title: "System", sub: "Einstellungen & Logs", render: renderSettings });
+
+let mock: MockBridge;
+const SCENARIO_KEY = "nightlink.proto.scenario";
+
+function readScenario(): Scenario {
+  const fromUrl = new URLSearchParams(location.search).get("scenario") as Scenario | null;
+  if (fromUrl && SCENARIOS.some((s) => s.id === fromUrl)) return fromUrl;
+  try {
+    const v = localStorage.getItem(SCENARIO_KEY) as Scenario | null;
+    if (v && SCENARIOS.some((s) => s.id === v)) return v;
+  } catch { /* ignorieren */ }
+  return "standard";
+}
+
+// ------------------------------------------------------------------ Rahmen
+function buildShell() {
+  const app = document.getElementById("app")!;
+  clear(app);
+
+  const titlebar = h("header", { class: "titlebar" },
+    h("div", { class: "brand" }, h("span", { html: LOGO_SVG, style: "display:contents" }), h("span", { class: "brand-name" }, "NIGHTLINK")),
+    h("span", { class: "sys-label" }, h("b", null, "SYS://"), "LAUNCHER  ·  v0.1.0  ·  BUILD PROTO-", hex(4)),
+    h("span", { class: "spacer" }),
+    h("div", { class: "data-strip" }, ...[6, 10, 4, 12, 8, 14, 5, 9].map((x) => h("i", { style: `height:${x}px` }))),
+    h("span", { class: "sys-label" }, "0xA1-NODE"),
+    h("div", { class: "win-btns" },
+      h("button", { type: "button", title: "Minimieren", onclick: () => bridge.window("min") }, "—"),
+      h("button", { type: "button", title: "Maximieren", onclick: () => bridge.window("max") }, "□"),
+      h("button", { type: "button", class: "close", title: "Schließen", onclick: () => bridge.window("close") }, "✕"),
+    ),
+  );
+
+  const navItems = h("div", null);
+  for (const s of allScreens()) {
+    const it = h("button", { class: `nav-item ${s.cta ? "cta" : ""}`, type: "button", "data-screen": s.id },
+      h("span", { class: "idx" }, s.idx),
+      h("span", null, h("span", { class: "t" }, s.title), h("span", { class: "st" }, s.sub)),
+      h("i", { class: "led off nav-led" }),
+    );
+    it.addEventListener("click", () => navigate(s.id));
+    navItems.append(it);
+    if (s.id === "start") navItems.append(h("div", { class: "nav-sep" }));
+  }
+  const replay = h("button", { class: "nav-item", type: "button" },
+    h("span", { class: "idx" }, "00"), h("span", null, h("span", { class: "t" }, "Systemcheck"), h("span", { class: "st" }, "Boot erneut")));
+  replay.addEventListener("click", () => void runBoot(() => {}));
+
+  const user = bridge.steamUser();
+  const node = h("div", { class: "nav-node", "data-augmented-ui": "tl-clip br-clip border" },
+    h("div", { class: "row" },
+      h("span", { class: "avatar" }, "DU"),
+      h("div", null, h("div", { class: "name" }, user.name), h("div", { class: "sub", id: "node-sub" }, user.online ? "STEAM // ONLINE" : "STEAM // OFFLINE")),
+    ),
+    h("div", { style: "margin-top:10px;color:var(--nl-red)" }, barcode(200, 14)),
+    h("div", { class: "hex" }, `ID ${user.steamId.slice(-8)} · 0x${hex(8)}`),
+  );
+
+  const nav = h("nav", { class: "sidenav" }, h("div", { class: "nav-label" }, "// NAVIGATION"), navItems, replay, node);
+  const view = h("main", { id: "view" });
+  const statusbar = h("footer", { class: "statusbar" },
+    h("span", { class: "seg", id: "sb-steam" }),
+    h("span", { class: "seg", id: "sb-game" }),
+    h("span", { class: "seg", id: "sb-mods" }),
+    h("span", { class: "seg", id: "sb-lobby" }),
+    h("span", { class: "seg", id: "sb-net" }),
+    h("span", { class: "spacer" }),
+    h("span", { class: "seg mute" }, "NL-PROTO 1"),
+    h("span", { class: "seg clock", id: "sb-clock" }, timeStr()),
+  );
+  app.append(titlebar, nav, view, statusbar);
+  setInterval(() => { const c = document.getElementById("sb-clock"); if (c) c.textContent = timeStr(); }, 1000);
+}
+
+function seg(id: string, led: string, label: string, value: string) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  clear(el);
+  el.append(h("i", { class: `led ${led}` }), label, h("b", null, value));
+}
+
+function paintChrome() {
+  const inst = state.selectedInstall;
+  const sum = modsSummary(state.mods);
+  seg("sb-steam", state.steamOnline ? "ok" : "err", "STEAM", state.steamOnline ? "ONLINE" : "OFFLINE");
+  seg("sb-game", inst ? (inst.supported ? "ok" : "err") : "warn", "SPIEL", inst ? `${inst.store} · ${inst.patch ?? "?"}` : "—");
+  seg("sb-mods", state.mods ? (sum.action ? "warn" : "ok") : "off", "MODS", state.mods ? `${sum.ok}/${sum.total}` : "—");
+  seg("sb-lobby", state.lobby ? "ok" : "off", "LOBBY", state.lobby ? `${state.lobby.code} · ${state.lobby.players.filter((p) => p.state === "connected").length}/${state.lobby.options.maxPlayers}` : "—");
+  seg("sb-net", state.netbridge === "on" ? "ok" : "off", "NETBRIDGE", state.netbridge === "on" ? (state.inGame ? "IM SPIEL" : "AKTIV") : "AUS");
+
+  // Status-LEDs in der Navigation
+  const ledFor: Record<string, string> = {
+    game: inst ? (inst.supported ? "ok" : "err") : "warn",
+    mods: state.mods ? (sum.action ? "warn" : "ok") : "off",
+    lobby: state.lobby ? "ok" : state.steamOnline ? "off" : "err",
+    start: state.inGame ? "ok" : "off",
+    settings: "off",
+  };
+  document.querySelectorAll<HTMLElement>(".nav-item[data-screen]").forEach((n) => {
+    const led = n.querySelector(".nav-led");
+    if (led) led.className = `led nav-led ${ledFor[n.dataset.screen!] ?? "off"}`;
+  });
+}
+
+// ------------------------------------------------------------------ Prototyp-Szenarien
+function buildDevPanel(active: Scenario) {
+  const host = document.getElementById("devpanel")!;
+  clear(host);
+  const list = h("div", { class: "dev-list hidden" },
+    h("div", { class: "dev-title mono" }, "PROTOTYP · SZENARIO WÄHLEN"),
+    ...SCENARIOS.map((s) => {
+      const b = h("button", { type: "button", class: `dev-opt ${s.id === active ? "on" : ""}` }, h("b", null, s.label), h("span", null, s.desc));
+      b.addEventListener("click", () => {
+        try { localStorage.setItem(SCENARIO_KEY, s.id); } catch { /* ignorieren */ }
+        start(s.id);
+      });
+      return b;
+    }),
+    h("div", { class: "dev-foot mono" }, "Nur im Prototyp sichtbar. Alle Daten sind simuliert."),
+  );
+  const tog = h("button", { type: "button", class: "dev-toggle mono" }, "◆ PROTOTYP: ", SCENARIOS.find((s) => s.id === active)!.label.toUpperCase());
+  tog.addEventListener("click", () => list.classList.toggle("hidden"));
+  host.append(list, tog);
+}
+
+// ------------------------------------------------------------------ Start
+let unsubChrome: (() => void) | null = null;
+
+function start(scenario: Scenario) {
+  mock?.dispose();
+  mock = new MockBridge(scenario);
+  setBridge(mock);
+  update({ steamOnline: mock.steamUser().online, installs: [], selectedInstall: null, mods: null, lobby: null, netbridge: "off", inGame: false });
+  mock.onLobby((e) => {
+    if (e.type === "update") update({ lobby: e.lobby });
+    else if (e.type === "rejected") toast(`Beitritt abgelehnt: ${e.name}`, e.reason, "err", 8000);
+    else if (e.type === "closed") { update({ lobby: null, netbridge: "off" }); toast("Lobby geschlossen", e.reason, "warn"); }
+  });
+  buildShell();
+  buildDevPanel(scenario);
+  unsubChrome?.();
+  unsubChrome = subscribe(paintChrome);
+  paintChrome();
+
+  // Spielerkennung + Mod-Status im Hintergrund vorbereiten
+  void mock.detectInstalls().then(async ({ installs }) => {
+    update({ installs, selectedInstall: installs.find((i) => i.supported) ?? installs[0] ?? null });
+    await refreshMods();
+  });
+
+  void runBoot(() => {
+    const first = !state.selectedInstall || !state.selectedInstall.supported ? "game" : modsSummary(state.mods).action ? "mods" : "lobby";
+    navigate(first, true);
+  });
+}
+
+// ------------------------------------------------------------------ Skalierung für kleine Fenster
+function fit() {
+  const app = document.getElementById("app")!;
+  const W = 1280, H = 760;
+  const s = Math.min(window.innerWidth / W, window.innerHeight / H);
+  if (s < 1) {
+    app.style.width = `${W}px`; app.style.height = `${H}px`;
+    app.style.transform = `scale(${s})`;
+    app.style.left = `${(window.innerWidth - W * s) / 2}px`;
+    app.style.top = `${(window.innerHeight - H * s) / 2}px`;
+  } else {
+    app.style.width = "100vw"; app.style.height = "100vh"; app.style.transform = ""; app.style.left = "0"; app.style.top = "0";
+  }
+}
+
+onNavigate((id) => {
+  document.querySelectorAll<HTMLElement>(".nav-item[data-screen]").forEach((n) => n.classList.toggle("active", n.dataset.screen === id));
+});
+applySettings();
+bindGlobalSounds(document.body);
+window.addEventListener("resize", fit);
+fit();
+start(readScenario());
