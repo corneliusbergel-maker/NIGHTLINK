@@ -7,7 +7,7 @@
 |---|---|---|
 | 0 | Analyse & Plan | ✅ fertig, freigegeben |
 | 1 | Launcher-HTML-Prototyp | ✅ fertig (Design-Feedback offen) |
-| 2 | Launcher fertig (.exe) | 🔄 **v0.1.0-preview veröffentlicht** (Erkennung echt, Installieren/Start folgen) |
+| 2 | Launcher fertig (.exe) | 🔄 **v0.1.0-preview gebaut** (Windows-Build auf GitHub Actions erfolgreich, Release wird vom Nutzer veröffentlicht). Erkennung echt, Installieren/Start folgen |
 | 3 | Mod-Menü Singleplayer | ⏳ |
 | 4 | netbridge + Lobby | ⏳ |
 | 5 | Free-Roam-Sync | ⏳ |
@@ -22,9 +22,10 @@
 - ✅ Protokoll-Entwurf → `shared/PROTOCOL.md`
 - ✅ Abhängigkeits-Manifest (Entwurf) → `installer/dependencies.json`
 
-## Phase 2 – Stand (Release v0.1.0-preview)
+## Phase 2 – Stand (v0.1.0-preview)
 - ✅ C#-Launcher `launcher/NightlinkLauncher` (.NET 8, WinForms + WebView2), Single-File `NIGHTLINK.exe` (self-contained, win-x64)
-- ✅ Release-Build über GitHub Actions (`.github/workflows/release.yml`, Windows-Runner) bei Tag `v*`
+- ✅ Windows-Build über GitHub Actions (`.github/workflows/release.yml`): bei jedem Push als Artefakt (erster Lauf erfolgreich am 2026-12-01), bei veröffentlichtem Release/Tag `v*` wird die Exe an das Release gehängt
+- ℹ️ Diese Arbeitsumgebung darf keine Tags pushen und keine Releases anlegen → das Release legt der Nutzer auf GitHub an (Anleitung in der Antwort / `docs/releases/v0.1.0-preview.md`)
 - 🧪 **Echt, aber noch nicht auf Windows getestet:**
   - Systemcheck
   - Spielerkennung: Steam (libraryfolders.vdf + appmanifest), GOG (Registry), Epic (Manifeste), Xbox (XboxGames + .GamingRoot), Heroic, Cache
