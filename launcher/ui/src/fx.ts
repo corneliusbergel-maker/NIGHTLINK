@@ -16,7 +16,7 @@ export async function typewriter(el: HTMLElement, text: string, msPerChar = 22, 
   el.textContent = "";
   for (let i = 0; i < text.length; i++) {
     el.textContent += text[i];
-    if (sound && i % 3 === 0) play("tick");
+    if (sound && text[i] !== " ") play("type");
     await sleep(msPerChar);
   }
   el.classList.remove("caret");

@@ -5,7 +5,7 @@ import { bridge, state, saveSettings } from "../state";
 import { panel, button, toggle, slider, segmented } from "../ui";
 import { onLeave } from "../router";
 import { toast } from "../toast";
-import { setSoundEnabled, setSoundVolume, play } from "../sound";
+import { setSoundEnabled, setSoundVolume, setHoverSounds, play } from "../sound";
 import { applySettings } from "../main-settings";
 
 export function renderSettings(): HTMLElement {
@@ -35,9 +35,17 @@ export function renderSettings(): HTMLElement {
       h("div", { class: "stack", style: "gap:12px" },
         toggle("Effekte reduzieren (Glitch, Flackern)", s.reduceFx, (v) => { saveSettings({ reduceFx: v }); applySettings(); }),
         toggle("Scanlines", s.scanlines, (v) => { saveSettings({ scanlines: v }); applySettings(); }),
-        toggle("UI-Sounds", s.sound, (v) => { saveSettings({ sound: v }); setSoundEnabled(v); if (v) play("confirm"); }),
       ),
-      h("div", { class: "field" }, h("label", null, "Lautstärke UI-Sounds"), slider(0, 100, Math.round(s.volume * 100), (v) => { saveSettings({ volume: v / 100 }); setSoundVolume(v / 100); }, (v) => `${v}%`)),
+      h("div", { class: "field" }, h("label", null, "Sound"),
+        h("div", { class: "stack", style: "gap:12px" },
+          toggle("UI-Sounds", s.sound, (v) => { saveSettings({ sound: v }); setSoundEnabled(v); }),
+          toggle("Hover-Sounds (beim Überfahren)", s.hoverSounds, (v) => { saveSettings({ hoverSounds: v }); setHoverSounds(v); }, "Sehr leises Ticken, wenn die Maus über Buttons fährt"))),
+      h("div", { class: "field" }, h("label", null, "Lautstärke UI-Sounds"),
+        slider(0, 100, Math.round(s.volume * 100), (v) => { saveSettings({ volume: v / 100 }); setSoundVolume(v / 100); }, (v) => `${v}%`),
+        h("div", { class: "row wrap", style: "gap:8px;margin-top:6px" },
+          h("span", { class: "lbl-sm" }, "PROBEHÖREN"),
+          ...([["Start", "open"], ["Klick", "click"], ["Bestätigen", "confirm"], ["Fehler", "error"], ["Jack In", "jack"]] as const).map(([label, sfx]) =>
+            button(label, { variant: "ghost sm no-click-sound", onClick: () => play(sfx) })))),
       h("div", { class: "stack", style: "gap:12px" },
         toggle("Kompatibilitäts-Manifest automatisch aktualisieren", s.autoManifest, (v) => saveSettings({ autoManifest: v }), "Lädt beim Start installer/dependencies.json aus dem GitHub-Repo"),
         toggle("Launcher nach Spielstart minimieren", s.minimizeOnLaunch, (v) => saveSettings({ minimizeOnLaunch: v })),

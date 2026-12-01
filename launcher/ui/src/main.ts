@@ -6,7 +6,7 @@ import { registerScreen, navigate, onNavigate, allScreens } from "./router";
 import { MockBridge, SCENARIOS, type Scenario } from "./mock";
 import { LOGO_SVG, barcode } from "./ui";
 import { applySettings } from "./main-settings";
-import { bindGlobalSounds } from "./sound";
+import { bindGlobalSounds, measureSfx, ALL_SFX } from "./sound";
 import { toast } from "./toast";
 import { runBoot } from "./screens/boot";
 import { renderGame } from "./screens/game";
@@ -56,7 +56,7 @@ function buildShell() {
 
   const navItems = h("div", null);
   for (const s of allScreens()) {
-    const it = h("button", { class: `nav-item ${s.cta ? "cta" : ""}`, type: "button", "data-screen": s.id },
+    const it = h("button", { class: `nav-item no-click-sound ${s.cta ? "cta" : ""}`, type: "button", "data-screen": s.id },
       h("span", { class: "idx" }, s.idx),
       h("span", null, h("span", { class: "t" }, s.title), h("span", { class: "st" }, s.sub)),
       h("i", { class: "led off nav-led" }),
@@ -146,7 +146,7 @@ function buildDevPanel(active: Scenario) {
     }),
     h("div", { class: "dev-foot mono" }, "Nur im Prototyp sichtbar. Alle Daten sind simuliert."),
   );
-  const tog = h("button", { type: "button", class: "dev-toggle mono" }, "◆ PROTOTYP: ", SCENARIOS.find((s) => s.id === active)!.label.toUpperCase());
+  const tog = h("button", { type: "button", class: "dev-toggle mono", "data-sfx": "tick" }, "◆ PROTOTYP: ", SCENARIOS.find((s) => s.id === active)!.label.toUpperCase());
   tog.addEventListener("click", () => list.classList.toggle("hidden"));
   host.append(list, tog);
 }
@@ -206,6 +206,10 @@ function fit() {
 onNavigate((id) => {
   document.querySelectorAll<HTMLElement>(".nav-item[data-screen]").forEach((n) => n.classList.toggle("active", n.dataset.screen === id));
 });
+// Nur für Tests: index.html?sfxtest stellt die Sound-Messung bereit
+if (new URLSearchParams(location.search).has("sfxtest")) {
+  (window as unknown as Record<string, unknown>).__sfx = { measureSfx, ALL_SFX };
+}
 applySettings();
 bindGlobalSounds(document.body);
 window.addEventListener("resize", fit);

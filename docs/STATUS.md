@@ -31,6 +31,7 @@
   - 04 Start („JACK IN“, Solo-Start, Bereitschafts-Check, Startsequenz)
   - 05 System (Einstellungen, Log-Viewer mit Filtern, ZIP-Export)
 - ✅ 7 Prototyp-Szenarien: Erster Start, Alles bereit, Steam aus, Spiel woanders, Nirgends gefunden, Nur Xbox, Neuer Patch
+- ✅ **Erweiterung (Nutzerwunsch):** überarbeitete UI-Sounds im Cyberpunk-Stil, bewusst leise (Standard 35 %, per Messung abgestimmt). Start-Sound, Klicks, Schalter, Screenwechsel, Dialog, Erfolg/Fehler/Hinweis, Jack In. Hover-Sounds separat abschaltbar, Probehören in den Einstellungen. Details: `docs/DESIGN.md` §5
 - ✅ **Erweiterung (Nutzerwunsch):** Ultra-Gore-Schalter in der Lobby (wie PvP, Host schaltet live für alle, jeder kann es für sich ausblenden). Recherche und Umsetzungsplan in `docs/ARCHITECTURE.md` §3.7
 - ✅ **Erweiterung (Nutzerwunsch):** automatische PC-Suche auf allen Laufwerken im Hintergrund. Funde werden sofort verwendet. Ohne nutzbaren Fund öffnet sich der Dialog „Spielpfad angeben“. Dazu Pfad-Eingabefeld auf dem Spiel-Screen, Laufwerksanzeige, Fortschritt in der Statusleiste und Such-Einstellungen. Plan für die echte Umsetzung: `docs/ARCHITECTURE.md` §3.1a
 - ✅ Effekte: Glitch, Scanlines, Tippmaschine, Dekodieren, segmentierte Balken, eigene UI-Sounds (WebAudio), „Effekte reduzieren“, 3 Akzentfarben

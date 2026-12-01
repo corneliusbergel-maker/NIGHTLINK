@@ -1,6 +1,6 @@
 // Wendet Darstellungs-Einstellungen auf <html> an (Akzentfarbe, Effekte, Scanlines, Sound).
 import { state } from "./state";
-import { setSoundEnabled, setSoundVolume } from "./sound";
+import { setSoundEnabled, setSoundVolume, setHoverSounds } from "./sound";
 
 export function applySettings() {
   const s = state.settings;
@@ -11,4 +11,5 @@ export function applySettings() {
   root.lang = s.lang;
   setSoundEnabled(s.sound);
   setSoundVolume(s.volume);
+  setHoverSounds(s.hoverSounds);
 }

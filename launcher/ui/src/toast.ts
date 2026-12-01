@@ -7,7 +7,7 @@ export function toast(title: string, msg: string, kind: "info" | "ok" | "err" | 
   if (!host) return;
   const el = h("div", { class: `toast ${kind}`, role: "status" }, h("div", { class: "tt" }, title), h("div", { class: "tm" }, msg));
   host.appendChild(el);
-  if (kind === "err") play("error"); else if (kind === "ok") play("confirm");
+  play(kind === "err" ? "error" : kind === "ok" ? "confirm" : "notify");
   const close = () => { el.classList.add("out"); setTimeout(() => el.remove(), 200); };
   el.addEventListener("click", close);
   setTimeout(close, ms);

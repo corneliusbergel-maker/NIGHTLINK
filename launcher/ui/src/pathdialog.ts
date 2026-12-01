@@ -3,6 +3,7 @@ import { h, clear } from "./dom";
 import { bridge } from "./state";
 import { button } from "./ui";
 import { burst } from "./fx";
+import { play } from "./sound";
 import { adoptInstall, startScan } from "./scan";
 
 let open = false;
@@ -77,5 +78,6 @@ export function openPathDialog(reason: string) {
   });
   host.append(h("div", { class: "modal-back", onclick: close }), dialog);
   host.classList.remove("hidden");
+  play("modal");
   setTimeout(() => input.focus(), 50);
 }

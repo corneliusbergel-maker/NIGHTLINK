@@ -1,5 +1,6 @@
 // Screen-Navigation mit Glitch-out / Wipe-in und Aufräum-Callbacks.
 import { reducedFx } from "./fx";
+import { play } from "./sound";
 
 export interface ScreenDef { id: string; idx: string; title: string; sub: string; render: () => HTMLElement; cta?: boolean; }
 
@@ -24,6 +25,7 @@ export function navigate(id: string, force = false) {
   cleanups.forEach((fn) => { try { fn(); } catch { /* ignorieren */ } });
   cleanups = [];
   const old = view.firstElementChild as HTMLElement | null;
+  if (old) play("nav");
   current = id;
   navListeners.forEach((fn) => fn(id));
   const mount = () => {

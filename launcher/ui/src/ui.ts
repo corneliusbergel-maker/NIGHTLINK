@@ -1,5 +1,6 @@
 // Wiederverwendbare UI-Bausteine im NIGHTLINK-Stil.
 import { h, hex, type Child } from "./dom";
+import { play } from "./sound";
 
 /** Eigenes Logo (kein CDPR-Asset): stilisiertes „N“ aus Leiterbahnen in einem abgeschrägten Chip. */
 export const LOGO_SVG = `<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -99,12 +100,13 @@ export function barcode(w: number, hgt: number): Element {
 }
 
 export function toggle(label: string, on: boolean, onChange: (v: boolean) => void, tip?: string): HTMLElement {
-  const el = h("button", { class: `toggle ${on ? "on" : ""}`, type: "button", "data-tip": tip, style: "background:none;border:0;padding:0" },
+  const el = h("button", { class: `toggle no-click-sound ${on ? "on" : ""}`, type: "button", "data-tip": tip, style: "background:none;border:0;padding:0" },
     h("span", { class: "sw" }), h("span", { class: "tv" }, on ? "AN" : "AUS"), h("span", { class: "tl" }, label));
   el.addEventListener("click", () => {
     const v = !el.classList.contains("on");
     el.classList.toggle("on", v);
     (el.querySelector(".tv") as HTMLElement).textContent = v ? "AN" : "AUS";
+    play(v ? "toggleOn" : "toggleOff");
     onChange(v);
   });
   return el;

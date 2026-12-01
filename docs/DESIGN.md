@@ -131,7 +131,30 @@ clip-path: polygon(0 0, 100% 0, 100% 100%, 95% 100%, 95% 90%, 85% 90%, 85% 100%,
 
 `prefers-reduced-motion: reduce` schaltet Glitch, Flackern und Sweep aus, Fades bleiben (120 ms). In den Einstellungen gibt es zusätzlich den Schalter „Effekte reduzieren“.
 
-**Sounds:** eigene, synthetisch erzeugte UI-Sounds (WebAudio: kurze Sinus-/Rausch-Bursts, 30–80 ms) für Hover, Klick, Fehler und Boot. Keine Spiel-Sounds. Abschaltbar.
+**Sounds:** eigene, komplett synthetisch erzeugte UI-Sounds (WebAudio, `launcher/ui/src/sound.ts`). Keine Spiel-Sounds, keine fremden Samples.
+
+- **Leitlinie: leise, kurz, weich, nicht nervig.**
+  - Signalkette: Tiefpass 6,5 kHz gegen Schärfe, dann Kompressor gegen Spitzen, dazu ein kurzes digitales Echo mit wenig Anteil für den „Cyberpunk-Raum“.
+  - Jeder Sound hat eine Mindestpause, damit sich nichts stapelt.
+  - Ist das Fenster minimiert oder im Hintergrund, gibt es keine Sounds.
+- **Standardlautstärke 35 %**, abgestimmt per Messung (`measureSfx`, Spitze/RMS in dBFS):
+
+| Sound | Wann | Charakter | Spitze bei 35 % |
+|---|---|---|---|
+| open | Launcher öffnet (Boot) | Synth-Swell mit Filterfahrt, Daten-Chirps, ruhiger Akkord (~1,4 s) | −24 dBFS |
+| jack | „JACK IN“ | Aufbau, digitales Stottern, tiefes Einrasten (~1,2 s) | −22 dBFS |
+| click | Buttons | weicher Pluck + kurzer Transient | −39 dBFS |
+| toggleOn / toggleOff | Schalter | Ton gleitet hoch bzw. runter | −39 / −42 dBFS |
+| nav | Screenwechsel | gefilterter Whoosh + Datenblip | −37 dBFS |
+| modal | Dialog öffnet | Whoosh nach oben | −37 dBFS |
+| confirm | Erfolg | sanfte Quinte | −33 dBFS |
+| error | Fehler | tiefes, gedämpftes „dun-dun“ (nicht schrill) | −30 dBFS |
+| notify | Hinweis-Toast | Ping mit Echo | −39 dBFS |
+| hover / tick / type / slider / glitch | Überfahren, Boot-Zeilen, Tippmaschine, Regler, Boot-Ende | kaum hörbare Ticks | −48 bis −54 dBFS |
+
+- Bei 100 % bleibt alles unter −13 dBFS.
+- **Einstellungen:** UI-Sounds an/aus, Hover-Sounds an/aus, Lautstärke, „Probehören“-Buttons.
+- **Start-Sound:** Im normalen Browser ist er erst nach dem ersten Klick hörbar (Autoplay-Regel). In WebView2 (Phase 2) wird Autoplay erlaubt, dann erklingt er direkt beim Öffnen.
 
 ## 6. augmented-ui (BSD-2, v2.0.0)
 

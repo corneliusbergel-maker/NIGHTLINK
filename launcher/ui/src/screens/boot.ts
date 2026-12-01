@@ -42,12 +42,13 @@ export async function runBoot(onDone: () => void): Promise<void> {
     finished = true;
     if (!skipped) play("confirm");
     root.classList.add("leaving");
+    play("glitch");
     setTimeout(() => { root.classList.add("hidden"); onDone(); }, reducedFx() ? 10 : 420);
   };
 
-  play("boot");
+  play("open");
   await sleep(reducedFx() ? 0 : 700);
-  await typewriter(sub, "NEURAL LINK SUBSYSTEM // INITIALISIERE KOMPONENTEN", 18);
+  await typewriter(sub, "NEURAL LINK SUBSYSTEM // INITIALISIERE KOMPONENTEN", 18, true);
 
   const checks = await bridge.systemChecks();
   let worst: "ok" | "warn" | "err" = "ok";

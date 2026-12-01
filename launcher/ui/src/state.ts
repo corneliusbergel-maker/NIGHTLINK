@@ -7,6 +7,7 @@ export interface Settings {
   reduceFx: boolean;
   sound: boolean;
   volume: number;
+  hoverSounds: boolean;
   scanlines: boolean;
   autoManifest: boolean;
   minimizeOnLaunch: boolean;
@@ -32,11 +33,11 @@ export interface AppState {
   settings: Settings;
 }
 
-const SETTINGS_KEY = "nightlink.settings.v1";
+const SETTINGS_KEY = "nightlink.settings.v2"; // v2: leisere Sound-Standards
 
 function loadSettings(): Settings {
   const def: Settings = {
-    lang: "de", accent: "yellow", reduceFx: false, sound: true, volume: 0.5,
+    lang: "de", accent: "yellow", reduceFx: false, sound: true, volume: 0.35, hoverSounds: true,
     scanlines: true, autoManifest: true, minimizeOnLaunch: true, gameArgs: "-skipStartScreen",
     autoScan: true, scanRemovable: true, scanNetwork: false, goreOptOut: false,
   };
