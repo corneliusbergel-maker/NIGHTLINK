@@ -280,3 +280,9 @@
 .dev-opt.real.on { border-left-color: var(--nl-ok); background: rgba(30, 242, 160, .08); }
 .dev-toggle.real { border-color: var(--nl-ok); color: var(--nl-ok); }
 .dev-toggle.real:hover { background: rgba(30, 242, 160, .1); }
+.patch-tag { font-size: 10.5px; letter-spacing: .12em; padding: 1px 6px; color: var(--nl-text-dim); border: 1px solid rgba(255, 255, 255, .12); }
+.patch-tag.diff { color: var(--nl-warn); border-color: color-mix(in srgb, var(--nl-warn) 50%, transparent); }
+/* Lobby-Kopf: kompakter, bricht bei Bedarf in eine zweite Zeile um */
+.lobby-head { flex-wrap: wrap; gap: 12px 18px; }
+.lh-code .code { white-space: nowrap; font-size: 24px; }
+.lh-item .lbl-sm, .lh-item b { white-space: nowrap; }

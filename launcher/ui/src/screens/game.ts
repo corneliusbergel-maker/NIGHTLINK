@@ -169,6 +169,7 @@ function installCard(inst: GameInstall, repaint: () => void): HTMLElement {
       h("span", { class: "radio" }),
       badge(inst.store),
       inst.phantomLiberty ? h("span", { class: "badge dlc" }, "PHANTOM LIBERTY") : null,
+      inst.profileStatus === "experimental" ? h("span", { class: "badge exp", "data-tip": "Ältere Spielversion mit eigenem Kompatibilitätsprofil (ältere Framework-Versionen). Noch wenig getestet." }, `PROFIL ${inst.profile} · EXPERIMENTELL`) : null,
       h("span", { class: "grow" }),
       inst.supported ? chip("KOMPATIBEL", "ok") : chip(inst.store === "XBOX" ? "NICHT UNTERSTÜTZT" : "UPDATE NÖTIG", inst.store === "XBOX" ? "err" : "warn"),
     ),
@@ -179,6 +180,7 @@ function installCard(inst: GameInstall, repaint: () => void): HTMLElement {
     ),
     h("div", { class: "ic-checks" }, ...inst.checks.map((c) => h("span", { class: `ck ${c.ok ? "ok" : "bad"}` }, c.ok ? "✓ " : "✕ ", c.label))),
     inst.reason ? h("div", { class: `note ${inst.store === "XBOX" ? "err" : "warn"}`, style: "margin-top:12px" }, h("b", null, "Hinweis"), h("span", null, inst.reason)) : null,
+    !inst.reason && inst.note ? h("div", { class: "note", style: "margin-top:12px" }, h("b", null, "Profil"), h("span", null, inst.note)) : null,
   );
   card.addEventListener("click", () => {
     if (!inst.supported) {

@@ -6,11 +6,12 @@ import type {
 } from "./bridge";
 import { sleep, timeStr } from "./dom";
 
-export type Scenario = "standard" | "ready" | "nosteam" | "nogame" | "notfound" | "xbox" | "patch";
+export type Scenario = "standard" | "ready" | "old" | "nosteam" | "nogame" | "notfound" | "xbox" | "patch";
 
 export const SCENARIOS: { id: Scenario; label: string; desc: string }[] = [
   { id: "standard", label: "Erster Start", desc: "Steam + GOG gefunden, Xbox erkannt, einige Mods fehlen" },
   { id: "ready", label: "Alles bereit", desc: "Alle Abhängigkeiten aktuell" },
+  { id: "old", label: "Ältere Version", desc: "Patch 2.31 → Kompatibilitätsprofil mit älteren Mods, Versions-Mix" },
   { id: "nosteam", label: "Steam aus", desc: "Steam-Client läuft nicht" },
   { id: "nogame", label: "Spiel woanders", desc: "Kein Launcher kennt das Spiel → PC-Suche findet es auf E:" },
   { id: "notfound", label: "Nirgends gefunden", desc: "PC-Suche findet nichts → Pfad selbst angeben" },
@@ -27,22 +28,33 @@ const STEAM_INSTALL: GameInstall = {
   id: "steam-1", store: "STEAM", path: "D:\\SteamLibrary\\steamapps\\common\\Cyberpunk 2077",
   exeVersion: GAME_VER, patch: "2.5", phantomLiberty: true, checks: CHECKS_OK, supported: true,
   detectedBy: "Steam · libraryfolders.vdf (AppID 1091500)",
+  profile: "2.5", profileStatus: "stable", contentLevel: 250,
 };
 const GOG_INSTALL: GameInstall = {
   id: "gog-1", store: "GOG", path: "C:\\GOG Games\\Cyberpunk 2077",
   exeVersion: GAME_VER, patch: "2.5", phantomLiberty: false, checks: CHECKS_OK, supported: true,
   detectedBy: "GOG Galaxy · Registry",
+  profile: "2.5", profileStatus: "stable", contentLevel: 250,
 };
 const XBOX_INSTALL: GameInstall = {
   id: "xbox-1", store: "XBOX", path: "C:\\XboxGames\\Cyberpunk 2077\\Content",
   exeVersion: "2.5.2.0", patch: "2.5", phantomLiberty: true,
   checks: [{ label: "bin\\x64\\Cyberpunk2077.exe", ok: false }, { label: "archive\\pc\\content", ok: true }, { label: "r6", ok: true }, { label: "engine", ok: true }],
-  supported: false,
+  supported: false, profile: "2.5", profileStatus: null, contentLevel: 0,
   reason: "RED4ext und Cyber Engine Tweaks unterstützen die Xbox-/Microsoft-Store-Version nicht (RED4ext Issue #159). NIGHTLINK funktioniert mit Steam, GOG und Epic.",
   detectedBy: "Xbox-App · XboxGames-Ordner",
 };
+const OLD_NOTE = "Ältere Spielversion: Kompatibilitätsprofil 2.31 (experimentell) mit älteren Framework-Versionen. Spielen mit Spielern auf anderen Versionen ist im Free Roam möglich.";
+const OLD_INSTALL: GameInstall = {
+  ...STEAM_INSTALL, id: "steam-old", exeVersion: "3.0.80.51928", patch: "2.31", phantomLiberty: true,
+  profile: "2.31", profileStatus: "experimental", contentLevel: 231, note: OLD_NOTE,
+};
+/** Ziel-Versionen je Profil (wie installer/dependencies.json → gameProfiles) */
+const PROFILE_TARGETS: Record<string, Record<string, string>> = {
+  "2.31": { red4ext: "1.30.0", cet: "1.37.1", redscript: "1.0.2", codeware: "1.20.6", archivexl: "1.27.5", tweakxl: "1.11.5" },
+};
 const PATCH_INSTALL: GameInstall = {
-  ...STEAM_INSTALL, exeVersion: "3.0.89.10422", patch: "2.6 (?)", supported: false,
+  ...STEAM_INSTALL, exeVersion: "3.0.89.10422", patch: "2.6 (?)", supported: false, profile: null, profileStatus: null, contentLevel: 0,
   reason: "Spiel-Update erkannt: 3.0.89.10422 ist noch nicht im Kompatibilitäts-Manifest. RED4ext/CET müssen erst aktualisiert werden. Bitte später erneut prüfen.",
 };
 
@@ -146,13 +158,13 @@ export class MockBridge implements Bridge {
   // ---------------- Systemcheck ----------------
   async systemChecks(): Promise<SystemCheck[]> {
     const s = this.scenario;
-    const inst = s === "nogame" || s === "notfound" ? null : s === "xbox" ? XBOX_INSTALL : s === "patch" ? PATCH_INSTALL : STEAM_INSTALL;
+    const inst = s === "nogame" || s === "notfound" ? null : s === "xbox" ? XBOX_INSTALL : s === "patch" ? PATCH_INSTALL : s === "old" ? OLD_INSTALL : STEAM_INSTALL;
     const modsOk = s === "ready";
     return [
       { id: "steam", label: "Steam-Client", value: s === "nosteam" ? "NICHT GESTARTET" : "LÄUFT · ANGEMELDET", status: s === "nosteam" ? "err" : "ok" },
       { id: "game", label: "Spielinstallation", value: inst ? "GEFUNDEN" : "NICHT IN LAUNCHERN · PC-SUCHE LÄUFT", status: inst ? "ok" : "warn" },
       { id: "source", label: "Quelle", value: inst ? inst.store + (s === "standard" ? " (+ GOG, XBOX)" : "") : "—", status: inst ? (inst.store === "XBOX" ? "err" : "ok") : "warn" },
-      { id: "version", label: "Spielversion", value: inst?.exeVersion ? `${inst.exeVersion} · PATCH ${inst.patch}` : "—", status: !inst ? "warn" : inst.supported ? "ok" : s === "patch" ? "warn" : "err" },
+      { id: "version", label: "Spielversion", value: inst?.exeVersion ? `${inst.exeVersion} · PATCH ${inst.patch}${inst.profileStatus === "experimental" ? " · PROFIL EXPERIMENTELL" : ""}` : "—", status: !inst ? "warn" : inst.supported ? "ok" : s === "patch" ? "warn" : "err" },
       { id: "dlc", label: "Phantom Liberty", value: inst?.phantomLiberty ? "INSTALLIERT" : "NICHT ERKANNT", status: "ok" },
       { id: "mods", label: "Mod-Frameworks", value: modsOk ? "7/7 AKTUELL" : "3/7 AKTUELL · 4 AKTION NÖTIG", status: modsOk ? "ok" : "warn" },
       { id: "runtime", label: "WebView2 / Netz", value: "OK · GITHUB ERREICHBAR", status: "ok" },
@@ -164,7 +176,7 @@ export class MockBridge implements Bridge {
     await sleep(500);
     const s = this.scenario;
     const installs: GameInstall[] =
-      s === "nogame" || s === "notfound" ? [] : s === "xbox" ? [XBOX_INSTALL] : s === "patch" ? [PATCH_INSTALL] :
+      s === "nogame" || s === "notfound" ? [] : s === "old" ? [OLD_INSTALL] : s === "xbox" ? [XBOX_INSTALL] : s === "patch" ? [PATCH_INSTALL] :
       s === "ready" ? [STEAM_INSTALL] : [STEAM_INSTALL, GOG_INSTALL, XBOX_INSTALL];
     const has = (st: string) => installs.filter((i) => i.store === st).length;
     const sources: DetectionSource[] = [
@@ -195,7 +207,7 @@ export class MockBridge implements Bridge {
     // Wo die Simulation etwas „findet“ (Ordner außerhalb jedes Launchers)
     const hits: { drive: string; step: number; inst: GameInstall }[] = [];
     if (this.scenario === "nogame") hits.push({ drive: "E:", step: 9, inst: { ...STEAM_INSTALL, id: "scan-e", store: "OTHER", path: "E:\\Spiele\\Cyberpunk 2077", detectedBy: "PC-Suche (Laufwerk E:)" } });
-    if (this.scenario === "standard") hits.push({ drive: "E:", step: 16, inst: { ...GOG_INSTALL, id: "scan-copy", store: "OTHER", path: "E:\\Backup\\Cyberpunk 2077 (Kopie)", exeVersion: "3.0.80.51928", patch: "2.31", supported: false, reason: "Alte Spielversion (Patch 2.31). Unterstützt wird Patch 2.5. Aktualisiere diese Kopie oder nutze eine andere Installation.", detectedBy: "PC-Suche (Laufwerk E:)" } });
+    if (this.scenario === "standard") hits.push({ drive: "E:", step: 16, inst: { ...OLD_INSTALL, id: "scan-copy", store: "OTHER", path: "E:\\Backup\\Cyberpunk 2077 (Kopie)", phantomLiberty: false, detectedBy: "PC-Suche (Laufwerk E:)" } });
     const active = drives.filter((d) => d.state === "pending");
     const STEPS = 34;
     const found: GameInstall[] = [];
@@ -260,7 +272,23 @@ export class MockBridge implements Bridge {
   }
 
   // ---------------- Mods ----------------
-  async getMods() { await sleep(250); return structuredClone(this.modState); }
+  async getMods(install?: GameInstall) {
+    await sleep(250);
+    const st = structuredClone(this.modState);
+    const targets = install?.profile ? PROFILE_TARGETS[install.profile] : undefined;
+    if (targets) {
+      for (const d of st.deps) {
+        if (!targets[d.id]) continue;
+        d.target = targets[d.id];
+        // Szenario „Ältere Version“: passende ältere Mods sind installiert, nur zwei fehlen
+        if (this.scenario === "old") {
+          d.installed = d.id === "archivexl" || d.id === "nightlink" ? null : d.target;
+          d.status = d.installed ? "ok" : "missing";
+        }
+      }
+    }
+    return st;
+  }
 
   async installDeps(ids: string[], onProgress: (id: string, phase: "download" | "backup" | "extract" | "verify" | "done", pct: number, log: string) => void) {
     const bk = { id: "bk-" + Date.now(), created: new Date().toLocaleString("de-DE").slice(0, 17).replace(",", ""), label: "Vor Installation: " + ids.join(", "), files: 0, size: 0 };
@@ -301,14 +329,16 @@ export class MockBridge implements Bridge {
   }
   onLobby(cb: (e: LobbyEvent) => void) { this.lobbyCbs.push(cb); }
   private emit(e: LobbyEvent) { this.lobbyCbs.forEach((cb) => cb(e)); }
-  private self(): LobbyPlayer { return { steamId: "76561198000000001", name: "Du", role: "HOST", ping: 0, state: "connected", self: true, hue: 50 }; }
+  /** Eigene Spielversion = gewählte Installation (Demo: 2.5 bzw. 2.31) */
+  get selfPatch() { return this.scenario === "old" ? "2.31" : "2.5"; }
+  private self(): LobbyPlayer { return { steamId: "76561198000000001", name: "Du", role: "HOST", ping: 0, state: "connected", self: true, hue: 50, patch: this.selfPatch }; }
 
   async createLobby(opts: LobbyOptions) {
     if (this.scenario === "nosteam") throw new Error("Steam läuft nicht. Starte Steam und versuche es erneut.");
     this.log("INFO", "NETBRIDGE", "netbridge gestartet (AppID 480, PID 9932)");
     await sleep(700);
     this.lobby = { code: "NL-" + rnd4() + "-" + rnd4(), options: opts, players: [this.self()], isHost: true };
-    this.log("INFO", "NETBRIDGE", `Lobby erstellt ${this.lobby.code} (FriendsOnly, max ${opts.maxPlayers}, nl_proto=1, nl_pvp=${opts.pvp ? 1 : 0}, nl_gore=${opts.gore ? 1 : 0})`);
+    this.log("INFO", "NETBRIDGE", `Lobby erstellt ${this.lobby.code} (FriendsOnly, max ${opts.maxPlayers}, nl_proto=1, nl_game=${this.selfPatch}, nl_mix=${opts.versionMix ? 1 : 0}, nl_pvp=${opts.pvp ? 1 : 0}, nl_gore=${opts.gore ? 1 : 0})`);
     this.startPingSim();
     return structuredClone(this.lobby);
   }
@@ -317,21 +347,28 @@ export class MockBridge implements Bridge {
     if (!this.lobby) return;
     const f = FRIENDS.find((x) => x.steamId === steamId)!;
     if (this.lobby.players.some((p) => p.steamId === steamId)) return;
-    this.lobby.players.push({ steamId, name: f.name, role: "SPIELER", ping: null, state: "invited", hue: f.hue });
+    // Simulation der Spielversionen: Kowalski_77 spielt Patch 2.31, nyx Patch 2.2 (noch ohne Profil), alle anderen 2.5
+    const friendPatch = f.name === "Kowalski_77" ? "2.31" : f.name === "nyx" ? "2.2" : "2.5";
+    this.lobby.players.push({ steamId, name: f.name, role: "SPIELER", ping: null, state: "invited", hue: f.hue, patch: friendPatch });
     this.log("INFO", "NETBRIDGE", `InviteUserToLobby → ${f.name}`);
     this.emit({ type: "update", lobby: structuredClone(this.lobby) });
-    // Simulation: Kowalski_77 hat eine alte Spielversion → Beitritt wird abgelehnt
-    const mismatch = f.name === "Kowalski_77";
     await sleep(1800 + Math.random() * 1200);
     if (!this.lobby) return;
     const p = this.lobby.players.find((x) => x.steamId === steamId);
     if (!p) return;
-    if (mismatch) {
-      this.lobby.players = this.lobby.players.filter((x) => x.steamId !== steamId);
-      this.log("WARN", "NETBRIDGE", `Beitritt abgelehnt: ${f.name} nl_game=3.0.80.51928 ≠ ${GAME_VER}`);
-      this.emit({ type: "rejected", name: f.name, reason: `Spielversion passt nicht: ${f.name} hat 3.0.80.51928 (Patch 2.31), Host hat ${GAME_VER} (Patch 2.5).` });
-      this.emit({ type: "update", lobby: structuredClone(this.lobby) });
-      return;
+    const reject = (reason: string) => {
+      this.lobby!.players = this.lobby!.players.filter((x) => x.steamId !== steamId);
+      this.log("WARN", "NETBRIDGE", `Beitritt abgelehnt: ${f.name} (Patch ${friendPatch}): ${reason}`);
+      this.emit({ type: "rejected", name: f.name, reason });
+      this.emit({ type: "update", lobby: structuredClone(this.lobby!) });
+    };
+    if (friendPatch !== this.selfPatch) {
+      const hasProfile = friendPatch === "2.5" || friendPatch === "2.31";
+      if (!hasProfile) return reject(`${f.name} spielt Patch ${friendPatch}. Für diese Version gibt es noch kein Kompatibilitätsprofil (geplant).`);
+      if (!this.lobby.options.versionMix) return reject(`Spielversion verschieden: ${f.name} hat Patch ${friendPatch}, Host hat Patch ${this.selfPatch}. Tipp: „Gemischte Spielversionen“ in der Lobby erlauben (nur Free Roam).`);
+      const common = Number(friendPatch.replace(".", "").padEnd(3, "0")) < Number(this.selfPatch.replace(".", "").padEnd(3, "0")) ? friendPatch : this.selfPatch;
+      this.log("INFO", "NETBRIDGE", `Versions-Mix: ${f.name} Patch ${friendPatch} ↔ Host ${this.selfPatch} → gemeinsamer Inhaltsstand ${common}`);
+      this.emit({ type: "notice", title: "Versions-Mix aktiv", msg: `${f.name} spielt Patch ${friendPatch}. Gemeinsamer Inhaltsstand: Patch ${common}. Neuere Inhalte (Fahrzeuge, Waffen, Wetter) werden in Spawn-Listen ausgeblendet bzw. bei Älteren ersetzt.` });
     }
     p.state = "joining";
     this.emit({ type: "update", lobby: structuredClone(this.lobby) });
@@ -361,14 +398,14 @@ export class MockBridge implements Bridge {
     const host = FRIENDS[0];
     this.lobby = {
       code: norm, isHost: false,
-      options: { mode: "freeroam", maxPlayers: 4, pvp: true, rights: "trusted", allowFun: true, gore: true },
+      options: { mode: "freeroam", maxPlayers: 4, pvp: true, rights: "trusted", allowFun: true, gore: true, versionMix: true },
       players: [
-        { steamId: host.steamId, name: host.name, role: "HOST", ping: 42, state: "connected", hue: host.hue },
+        { steamId: host.steamId, name: host.name, role: "HOST", ping: 42, state: "connected", hue: host.hue, patch: "2.5" },
         { ...this.self(), role: "SPIELER", ping: 0 },
-        { steamId: FRIENDS[5].steamId, name: FRIENDS[5].name, role: "SPIELER", ping: 67, state: "connected", hue: FRIENDS[5].hue },
+        { steamId: FRIENDS[5].steamId, name: FRIENDS[5].name, role: "SPIELER", ping: 67, state: "connected", hue: FRIENDS[5].hue, patch: "2.31" },
       ],
     };
-    this.log("INFO", "NETBRIDGE", `Lobby beigetreten: ${norm}, Host ${host.name}, Versionen identisch`);
+    this.log("INFO", "NETBRIDGE", `Lobby beigetreten: ${norm}, Host ${host.name} (Patch 2.5), Versions-Mix erlaubt, eigene Version ${this.selfPatch}`);
     this.startPingSim();
     return structuredClone(this.lobby);
   }

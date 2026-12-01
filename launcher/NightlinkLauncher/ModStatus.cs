@@ -8,7 +8,7 @@ namespace Nightlink.Launcher;
 /// </summary>
 public static class ModStatus
 {
-    public static ModState Read(string gameRoot)
+    public static ModState Read(string gameRoot, string? profilePatch = null)
     {
         var deps = new List<ModDep>();
         foreach (var d in Manifest.Current.Dependencies.OrderBy(d => d.Order))
@@ -28,15 +28,18 @@ public static class ModStatus
                 else
                 {
                     var cur = GameValidator.ParseVer(installed);
-                    var target = GameValidator.ParseVer(d.Version);
+                    var target = GameValidator.ParseVer(Manifest.Current.TargetFor(d.Id, profilePatch));
                     status = cur >= target ? "ok" : "outdated";
                 }
             }
-            deps.Add(new ModDep(d.Id, d.Name, d.Repo, d.License, installed, d.Version, status, false, note));
+            var targetVer = Manifest.Current.TargetFor(d.Id, profilePatch);
+            if (status == "ok" && installed is not null && GameValidator.ParseVer(installed) > GameValidator.ParseVer(targetVer) && profilePatch is not null && profilePatch != Manifest.Current.GameProfiles[0].Patch)
+                note = $"Neuer als im Profil {profilePatch} vorgesehen. Prüfen, ob diese Version Patch {profilePatch} noch unterstützt.";
+            deps.Add(new ModDep(d.Id, d.Name, d.Repo, d.License, installed, targetVer, status, false, note));
         }
         deps.Add(new ModDep("nightlink", "NIGHTLINK Core + Menu", "corneliusbergel-maker/NIGHTLINK", "MIT", null, "Phase 3", "missing", true, "Noch in Entwicklung"));
 
-        Log.Info("LAUNCHER", "Mod-Status " + gameRoot + ": " + string.Join(", ", deps.Select(x => $"{x.Id}={x.Status}({x.Installed ?? "-"})")));
+        Log.Info("LAUNCHER", $"Mod-Status {gameRoot} (Profil {profilePatch ?? "Standard"}): " + string.Join(", ", deps.Select(x => $"{x.Id}={x.Status}({x.Installed ?? "-"})")));
         return new ModState(deps, ListBackups(), ReadCetOverlayKey(gameRoot));
     }
 

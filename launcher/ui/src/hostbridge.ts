@@ -105,7 +105,7 @@ export class HostBridge implements Bridge {
   pickFolder() { return this.call<GameInstall | null>("game.pickFolder"); }
   validatePath(path: string) { return this.call<GameInstall>("game.validatePath", { path }); }
   validateDropped(file: File) { return this.call<GameInstall>("game.validateDropped", {}, [file]); }
-  getMods(install: GameInstall) { return this.call<ModState>("mods.get", { path: install.path }); }
+  getMods(install: GameInstall) { return this.call<ModState>("mods.get", { path: install.path, profile: install.profile ?? null }); }
 
   getLogs() { return [...this.logs]; }
   onLog(cb: (l: LogLine) => void) { this.logCbs.add(cb); return () => { this.logCbs.delete(cb); }; }

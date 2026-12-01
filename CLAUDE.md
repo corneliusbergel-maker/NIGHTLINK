@@ -19,4 +19,5 @@ Verbindlicher Auftrag: `docs/MASTER_PROMPT.md`. Abweichungen sind in `docs/ARCHI
 - redscript-Code für Compiler **1.0** schreiben.
 
 ## Zielversionen (Stand 2026-12-01)
+Kompatibilitätsprofile in `installer/dependencies.json` (2.5 stable, 2.31 experimental, ältere geplant). Code nur mit APIs schreiben, die in allen Profilen existieren (sonst Feature-Flag).
 Spiel Patch 2.5 (Exe 3.0.88.46235) · RED4ext 1.31.1 · CET 1.38.1 · redscript 1.0.2 · Codeware 1.21.6 · ArchiveXL 1.28.13 · TweakXL 1.12.2 · Steamworks SDK 1.65 / Steamworks.NET 2025.165.0

@@ -178,6 +178,44 @@ Schalter wie PvP: Der Host stellt ihn beim Erstellen der Lobby ein und kann ihn 
 - Der genaue Name der Dismemberment-Funktion und der TweakDB-Werte ist **noch nicht verifiziert**. Status 🟡, erster Test in Phase 3.
 - Mehr Effekte gleichzeitig kosten FPS. Deshalb gibt es eine Obergrenze pro Sekunde.
 
+### 3.8 Ältere Spielversionen und Versions-Mix (Nutzerwunsch vom 2026-12-01)
+
+**Ziel 1: Mit älteren Patches spielen.**
+- Jede Spielversion bekommt ein **Kompatibilitätsprofil** in `installer/dependencies.json` → `gameProfiles`. Es enthält Exe-Version(en), Status, Inhaltsstand und die passenden Framework-Versionen.
+- Der Launcher wählt das Profil anhand der Exe-Dateiversion. Eine andere Revision mit gleichem Build (Hotfix) zählt zum selben Profil. Mod-Status und Installation (ab v0.2) nutzen die Zielversionen des Profils.
+
+| Profil | Exe | Status | Framework-Versionen |
+|---|---|---|---|
+| 2.5 | 3.0.88.46235 | **stable** | RED4ext 1.31.1, CET 1.38.1, redscript 1.0.2, Codeware 1.21.6, ArchiveXL 1.28.13, TweakXL 1.12.2 |
+| 2.31 | 3.0.80.51928 | **experimental** | RED4ext 1.30.0, CET 1.37.1, redscript 1.0.2 (?), Codeware 1.20.6, ArchiveXL 1.27.5, TweakXL 1.11.5 |
+| 2.3, 2.21, 2.2, 2.13, 2.12 | aus RED4ext.SDK | **planned** | werden noch ermittelt |
+
+- **Herleitung 2.31:** CET 1.38.0, Codeware 1.21.0, ArchiveXL 1.28.0, TweakXL 1.12.0 und RED4ext 1.31.0 haben mit dem 2.5-Update ältere Patches entfernt. Das Profil nimmt jeweils die letzte Release davor (Git-Tags). RED4ext 1.29.0 brachte laut Nexus-Changelog Support für 2.31. Die einzelnen Release-Notizen sind **noch nicht** geprüft, deshalb „experimental“.
+- **Ältere Profile:** Datenpunkte sind bekannt (RED4ext 1.26.0 unterstützt 2.2+, CET 1.34.x gehört zu 2.2), aber noch keine vollständige Matrix. Profile lassen sich per Manifest-Update nachliefern, ohne neue Exe.
+- **Patch 1.x (vor 2.0):** nicht vorgesehen. Spielsysteme (Perks, Polizei, Fahrzeugkampf) und Modding-APIs unterscheiden sich grundlegend.
+- **NIGHTLINK selbst:**
+  - Core-Plugin mit `RED4EXT_V1_RUNTIME_VERSION_INDEPENDENT` (wie Codeware), damit es auf allen 2.x-Patches lädt.
+  - redscript/Lua nutzt nur APIs, die es in allen unterstützten Profilen gibt. Neuere APIs werden pro Profil per Feature-Flag abgefragt.
+  - Ob redscript 1.0 unter 2.31 läuft, ist ungeprüft. Falls nicht, nutzt das 2.31-Profil redscript 0.5.32, und unser Skriptcode muss für beide Compiler kompilieren.
+
+**Ziel 2: Ältere und neuere Spielversion zusammen (Versions-Mix).**
+- Das Netzwerkprotokoll ist **spielversionsneutral**. Es überträgt Positionen, Zustände und TweakDB-IDs (Hashes), keine Speicherstrukturen. Deshalb ist ein Mix grundsätzlich möglich.
+- **Regeln:**
+  1. NIGHTLINK-Protokoll und NIGHTLINK-Version (Major.Minor) müssen gleich sein.
+  2. Jeder Spieler braucht ein Profil (stable/experimental).
+  3. Der Host erlaubt „Gemischte Spielversionen“ (Standard: an, **nur Free Roam**).
+  4. **Story-Koop verlangt immer dieselbe Spielversion**, weil Quests, Quest-Facts und Szenen sich je Patch unterscheiden.
+- **Gemeinsamer Inhaltsstand** = ältester Patch in der Lobby (`contentLevel`, z. B. 231):
+  - **Inhaltsabgleich beim Beitritt:** Jeder Client schickt eine Liste (Hashes) seiner spawnbaren Fahrzeug-, Waffen-, NPC- und Wetter-Records. Der Host bildet die Schnittmenge und verteilt sie. Die Spawn-Listen im Mod-Menü zeigen nur Inhalte, die **alle** haben.
+  - **Fallback:** Trifft trotzdem eine unbekannte TweakDB-ID ein (z. B. ein Fahrzeug, das nur in 2.5 existiert), prüft der Empfänger `TweakDB:GetRecord`. Fehlt der Eintrag, nimmt er einen Ersatz derselben Klasse (Fahrzeug → ähnliches Fahrzeug, Waffe → gleicher Waffentyp, Kleidung → Standard-Outfit) und schreibt es ins Log.
+  - **Aussehen und Ausrüstung von Remote-Spielern:** Teile, die beim Empfänger fehlen, werden ersetzt. Ein 2.31-Spieler sieht einen 2.5-Spieler also eventuell mit Ersatzkleidung.
+  - **Welt (Zeit, Wetter):** Wetter-IDs, die der ältere Client nicht kennt, werden auf das nächste bekannte Wetter abgebildet.
+  - **Menü-Funktionen,** die es nur in neueren Patches gibt (z. B. Fahrzeugfarbe ab 2.2), sind in einer gemischten Lobby für alle gesperrt, mit Tooltip.
+- **Grenzen (ehrlich):**
+  - Unterschiede in Physik, Animationen oder KI zwischen Patches können zu kleinen Abweichungen führen, etwa bei Fahrzeug-Handling oder NPC-Verhalten.
+  - Funktioniert nur zwischen Patches mit Profil. Ein Mix 2.31 + 2.5 ist das erste Testziel.
+  - Mehr Profile im Mix bedeuten mehr Testaufwand. Jede Kombination wird in Phase 5 einzeln getestet und in `docs/STATUS.md` eingetragen.
+
 ---
 
 ## 4. Was realistisch ist (ehrliche Einschätzung)
@@ -195,6 +233,8 @@ Schalter wie PvP: Der Host stellt ihn beim Erstellen der Lobby ein und kann ihn 
 | PvP-Schaden | 🟡 machbar | Treffer auf Puppet → Host → Ziel-Client zieht HP ab. |
 | **Story-Koop** | 🔴 **experimentell, nur Teilergebnisse** | Wie im Master-Prompt beschrieben: Quest-Facts spiegeln, Teleport nach Szenen, Zuschauermodus. Cutscenes/Dialoge werden **nicht** synchron für alle. |
 | Xbox-Version | ⛔ **nicht möglich** | siehe 2.1 |
+| Ältere Patches (2.31 sofort, weitere 2.x per Profil) | 🟡 **machbar** | Ältere Framework-Versionen je Profil, siehe §3.8 |
+| Versions-Mix im Free Roam (z. B. 2.31 + 2.5) | 🟠 **machbar mit Abstrichen** | Gemeinsamer Inhaltsstand, Ersatz für fehlende Inhalte. Story-Koop nur mit gleicher Version. |
 
 **Aufwand grob:** Phase 1 ≈ 1 Sitzung, Phase 2 ≈ 2–3, Phase 3 ≈ 3–5, Phase 4 ≈ 2, Phase 5 ≈ 5+ (Spikes), Phase 6 offen.
 

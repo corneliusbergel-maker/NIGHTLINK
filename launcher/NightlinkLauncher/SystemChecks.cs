@@ -34,13 +34,13 @@ public static class SystemChecks
             installs.Count == 0 ? "—" : string.Join(", ", installs.Select(i => i.Store == "OTHER" ? "SONSTIGE" : i.Store).Distinct()),
             installs.Count == 0 ? "warn" : installs.Any(i => i.Supported) ? "ok" : "err"));
         list.Add(new("version", "Spielversion",
-            best?.ExeVersion is null ? "—" : $"{best.ExeVersion} · PATCH {best.Patch ?? "?"}",
+            best?.ExeVersion is null ? "—" : $"{best.ExeVersion} · PATCH {best.Patch ?? "?"}{(best.ProfileStatus == "experimental" ? " · PROFIL EXPERIMENTELL" : "")}",
             best is null ? "warn" : best.Supported ? "ok" : "err"));
         list.Add(new("dlc", "Phantom Liberty", best is null ? "—" : best.PhantomLiberty ? "INSTALLIERT" : "NICHT ERKANNT", "ok"));
 
         if (best is { Supported: true })
         {
-            var mods = ModStatus.Read(best.Path).Deps.Where(d => !d.Own).ToList();
+            var mods = ModStatus.Read(best.Path, best.Profile).Deps.Where(d => !d.Own).ToList();
             var ok = mods.Count(d => d.Status == "ok");
             list.Add(new("mods", "Mod-Frameworks", $"{ok}/{mods.Count} AKTUELL" + (ok < mods.Count ? $" · {mods.Count - ok} AKTION NÖTIG" : ""), ok == mods.Count ? "ok" : "warn"));
         }

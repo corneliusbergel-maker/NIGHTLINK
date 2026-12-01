@@ -18,8 +18,10 @@ Die Exe ist noch nicht signiert. Windows zeigt deshalb beim ersten Start evtl. �
 
 ## Unterstützte Spielversionen
 - Cyberpunk 2077 **Patch 2.5** (PC) über **Steam, GOG oder Epic**.
+- **Ältere Versionen:** Patch **2.31** über ein Kompatibilitätsprofil mit älteren Mod-Versionen (experimentell). Weitere 2.x-Patches folgen per Profil-Update.
 - **Xbox-App / Microsoft Store / Game Pass: nicht unterstützt.** RED4ext und Cyber Engine Tweaks laufen dort nicht. Der Launcher erkennt diese Version und zeigt einen Hinweis.
-- Alle Mitspieler brauchen dieselbe Spielversion und dieselbe NIGHTLINK-Version. Der Store ist egal.
+- Alle Mitspieler brauchen dieselbe NIGHTLINK-Version. Der Store ist egal.
+- **Verschiedene Spielversionen zusammen** (z. B. 2.31 + 2.5) gehen im Free Roam, wenn der Host es erlaubt. Inhalte richten sich nach der ältesten Version. Story-Koop braucht dieselbe Spielversion.
 - **Steam muss bei allen Spielern laufen**, auch bei GOG/Epic, weil Lobby und Verbindung über Steam laufen.
 
 ## Wichtiger Hinweis zu Spacewar (AppID 480)

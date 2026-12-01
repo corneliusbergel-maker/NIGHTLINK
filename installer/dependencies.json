@@ -1,14 +1,94 @@
 {
-  "$comment": "NIGHTLINK Abhaengigkeits- und Kompatibilitaets-Manifest. Der Launcher laedt die aktuelle Fassung aus dem GitHub-Repo und faellt auf die eingebettete zurueck. Stand: 2026-12-01 (Phase 0).",
-  "manifestVersion": 1,
+  "$comment": "NIGHTLINK Abhaengigkeits- und Kompatibilitaets-Manifest. Der Launcher laedt die aktuelle Fassung aus dem GitHub-Repo und faellt auf die eingebettete zurueck. Pro Spielversion gibt es ein Kompatibilitaetsprofil mit passenden Framework-Versionen. Stand: 2026-12-01.",
+  "manifestVersion": 2,
   "nightlinkVersion": "0.1.0-preview",
-  "supportedGameVersions": [
+  "gameProfiles": [
     {
-      "fileVersion": "3.0.88.46235",
       "patch": "2.5",
-      "note": "Patch 2.5 laut RED4ext.SDK. Ob Hotfix 2.500.200 die Build-Nummer aendert, ist nicht verifiziert (Phase 2 pruefen)."
+      "fileVersions": [
+        "3.0.88.46235"
+      ],
+      "status": "stable",
+      "contentLevel": 250,
+      "dependencies": {
+        "red4ext": "1.31.1",
+        "cet": "1.38.1",
+        "redscript": "1.0.2",
+        "codeware": "1.21.6",
+        "archivexl": "1.28.13",
+        "tweakxl": "1.12.2"
+      },
+      "note": "Aktueller Patch. Ob Hotfix 2.500.200 die Build-Nummer aendert, ist nicht verifiziert; gleiche Build-Nummer mit anderer Revision wird akzeptiert."
+    },
+    {
+      "patch": "2.31",
+      "fileVersions": [
+        "3.0.80.51928"
+      ],
+      "status": "experimental",
+      "contentLevel": 231,
+      "dependencies": {
+        "red4ext": "1.30.0",
+        "cet": "1.37.1",
+        "redscript": "1.0.2",
+        "codeware": "1.20.6",
+        "archivexl": "1.27.5",
+        "tweakxl": "1.11.5"
+      },
+      "note": "Jeweils letzte Release vor dem Patch-2.5-Update (CET 1.38.0, Codeware 1.21.0, ArchiveXL 1.28.0, TweakXL 1.12.0 und RED4ext 1.31.0 haben aeltere Patches entfernt). RED4ext 1.29.0 brachte laut Nexus-Changelog Support fuer 2.31. Einzelne Release-Notizen noch nicht geprueft; redscript 1.0 mit 2.31 ungeprueft."
+    },
+    {
+      "patch": "2.3",
+      "fileVersions": [
+        "3.0.80.33925"
+      ],
+      "status": "planned",
+      "contentLevel": 230,
+      "dependencies": {},
+      "note": "Profil geplant: passende Framework-Versionen werden noch ermittelt (z. B. RED4ext 1.26.0+ fuer 2.2+, CET 1.34.x fuer 2.2)."
+    },
+    {
+      "patch": "2.21",
+      "fileVersions": [
+        "3.0.78.57301"
+      ],
+      "status": "planned",
+      "contentLevel": 221,
+      "dependencies": {},
+      "note": "Profil geplant: passende Framework-Versionen werden noch ermittelt (z. B. RED4ext 1.26.0+ fuer 2.2+, CET 1.34.x fuer 2.2)."
+    },
+    {
+      "patch": "2.2",
+      "fileVersions": [
+        "3.0.78.41888"
+      ],
+      "status": "planned",
+      "contentLevel": 220,
+      "dependencies": {},
+      "note": "Profil geplant: passende Framework-Versionen werden noch ermittelt (z. B. RED4ext 1.26.0+ fuer 2.2+, CET 1.34.x fuer 2.2)."
+    },
+    {
+      "patch": "2.13",
+      "fileVersions": [
+        "3.0.77.64623"
+      ],
+      "status": "planned",
+      "contentLevel": 213,
+      "dependencies": {},
+      "note": "Profil geplant: passende Framework-Versionen werden noch ermittelt (z. B. RED4ext 1.26.0+ fuer 2.2+, CET 1.34.x fuer 2.2)."
+    },
+    {
+      "patch": "2.12",
+      "fileVersions": [
+        "3.0.76.55031"
+      ],
+      "status": "planned",
+      "contentLevel": 212,
+      "dependencies": {},
+      "note": "Profil geplant: passende Framework-Versionen werden noch ermittelt (z. B. RED4ext 1.26.0+ fuer 2.2+, CET 1.34.x fuer 2.2)."
     }
   ],
+  "$gameProfilesStatus": "stable = getestet/empfohlen · experimental = Versionen hergeleitet, Test durch Nutzer · planned = erkannt, Profil folgt",
   "knownGameVersions": {
     "3.0.74.53121": "2.0",
     "3.0.74.63017": "2.01",
@@ -31,6 +111,7 @@
       "reason": "RED4ext unterstuetzt die Xbox-/Microsoft-Store-PC-Version nicht (RED4ext Issue #159, 'not planned'). CET haengt davon ab."
     }
   ],
+  "$dependenciesNote": "'version' = Standard (neuestes Profil). Aeltere Profile setzen eigene Versionen in gameProfiles[].dependencies.",
   "dependencies": [
     {
       "id": "red4ext",

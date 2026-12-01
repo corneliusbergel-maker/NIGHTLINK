@@ -9,6 +9,12 @@ import { burst } from "../fx";
 
 const GORE_TIP = "Treffer und Kills zerstückeln NPCs und Remote-Spieler deutlich häufiger, mit mehr Blut. Nur optisch, gilt für alle in der Lobby. Jeder Spieler kann es für sich ausblenden.";
 
+const MIX_TIP = "Spieler mit älterem oder neuerem Patch (mit Kompatibilitätsprofil) dürfen beitreten. Inhalte richten sich nach der ältesten Version in der Lobby.";
+const MIX_HINT_FREEROAM = "Free Roam: z. B. Patch 2.31 + 2.5 zusammen möglich. Inhalt = ältester Patch in der Lobby.";
+
+/** Patch als Zahl für Vergleiche: "2.31" → 231, "2.5" → 250 */
+const patchLevel = (p?: string) => (p ? Number(p.split(".")[0]) * 100 + Number((p.split(".")[1] ?? "0").padEnd(2, "0")) : 0);
+
 const STATUS_TXT: Record<Friend["status"], string> = {
   "in-nl": "IN NIGHTLINK", online: "ONLINE", ingame: "IM SPIEL", away: "ABWESEND", offline: "OFFLINE",
 };
@@ -16,7 +22,7 @@ const STATUS_TXT: Record<Friend["status"], string> = {
 export function renderLobby(): HTMLElement {
   const body = h("div");
   const el = h("div", { class: "screen" },
-    screenHead("03", "LOBBY", "Crew zusammenstellen", "Lobby und Verbindung laufen über Steam (Spacewar, AppID 480). Alle Spieler brauchen dieselbe Spiel- und NIGHTLINK-Version. Der Store ist egal."),
+    screenHead("03", "LOBBY", "Crew zusammenstellen", "Lobby und Verbindung laufen über Steam (Spacewar, AppID 480). Alle brauchen dieselbe NIGHTLINK-Version. Verschiedene Spielversionen sind im Free Roam möglich, der Store ist egal."),
     body,
   );
   let lastMode: "setup" | "lobby" | null = null;
@@ -51,14 +57,16 @@ function setupView(): HTMLElement {
         h("div", { class: "row", style: "margin-top:16px" }, button("Erneut prüfen", { variant: "cyan", icon: "restore", onClick: () => toast("Steam", "Steam-Client weiterhin nicht gefunden (Prototyp-Szenario „Steam aus“).", "err") })),
       ], { cls: "danger" })));
   }
-  const opts: LobbyOptions = { mode: "freeroam", maxPlayers: 4, pvp: false, rights: "trusted", allowFun: true, gore: false };
+  const opts: LobbyOptions = { mode: "freeroam", maxPlayers: 4, pvp: false, rights: "trusted", allowFun: true, gore: false, versionMix: true };
+  const mixHint = h("div", { class: "mono mute", style: "font-size:11.5px;margin-top:-4px" }, MIX_HINT_FREEROAM);
   const maxHint = h("div", { class: "mono mute", style: "font-size:11.5px;margin-top:4px" }, "4 Spieler: empfohlen");
 
   const createBtn = button("Lobby erstellen", { variant: "primary lg", icon: "plus" });
   createBtn.addEventListener("click", async () => {
     createBtn.disabled = true;
     try {
-      const lobby = await bridge.createLobby({ ...opts });
+      // Story-Koop braucht immer dieselbe Spielversion
+      const lobby = await bridge.createLobby({ ...opts, versionMix: opts.mode === "story" ? false : opts.versionMix });
       update({ lobby, netbridge: "on" });
       toast("Lobby erstellt", `Code ${lobby.code}. Lade jetzt Freunde ein.`, "ok");
     } catch (e) {
@@ -72,6 +80,8 @@ function setupView(): HTMLElement {
       h("div", { class: "field" }, h("label", null, "Spielmodus"),
         segmented([{ id: "freeroam", label: "Free Roam", sub: "NIGHT CITY OFFEN" }, { id: "story", label: "Story-Koop", sub: "EXPERIMENTELL" }], opts.mode, (v) => {
           opts.mode = v;
+          mixHint.textContent = v === "story" ? "STORY-KOOP: alle brauchen dieselbe Spielversion (Quests unterscheiden sich je Patch)." : MIX_HINT_FREEROAM;
+          mixHint.style.color = v === "story" ? "var(--nl-warn)" : "";
           if (v === "story") toast("Story-Koop", "Experimentell: Nur der Spielstand des Hosts zählt, Cutscenes spielt der Host. Mod-Menü ist eingeschränkt.", "warn", 7000);
         }, "tall")),
       h("div", { class: "field" }, h("label", null, "Maximale Spieler"),
@@ -81,6 +91,8 @@ function setupView(): HTMLElement {
       h("div", { class: "stack", style: "gap:12px" },
         toggle("PvP-Schaden zwischen Spielern", opts.pvp, (v) => { opts.pvp = v; }),
         toggle("Ultra-Gore (Zerstückelung + mehr Blut)", opts.gore, (v) => { opts.gore = v; }, GORE_TIP),
+        toggle("Gemischte Spielversionen erlauben", opts.versionMix, (v) => { opts.versionMix = v; }, MIX_TIP),
+        mixHint,
         toggle("Spaß-Effekte von anderen auf mich zulassen", opts.allowFun, (v) => { opts.allowFun = v; }, "Jeder Spieler kann das für sich selbst ausschalten"),
       ),
       h("div", { class: "btn-wrap" }, createBtn),
@@ -191,7 +203,8 @@ function lobbyView(): HTMLElement {
         h("dt", null, "Menü an anderen"), h("dd", null, "Nur mit Freigabe"),
         h("dt", null, "Welt (Zeit/Wetter)"), h("dd", null, "Nur Host"),
         h("dt", null, "PvP"), h("dd", null, l.options.pvp ? "An" : "Aus"),
-        h("dt", null, "Ultra-Gore"), h("dd", null, l.options.gore ? "An (vom Host)" : "Aus")),
+        h("dt", null, "Ultra-Gore"), h("dd", null, l.options.gore ? "An (vom Host)" : "Aus"),
+        h("dt", null, "Versions-Mix"), h("dd", null, l.options.versionMix ? "Erlaubt" : "Nur gleiche Version")),
       h("div", { class: "stack", style: "gap:12px;margin-top:18px" },
         toggle("Spaß-Effekte anderer auf mich zulassen", true, () => {}),
         toggle("Ultra-Gore bei mir ausblenden", state.settings.goreOptOut, (v) => saveSettings({ goreOptOut: v }), "Nur für dich: Zerstückelung und Extra-Blut werden bei dir nicht angezeigt")),
@@ -212,7 +225,9 @@ function updateSlots() {
     ruleItem("PVP", l.options.pvp, l.isHost, () => bridge.updateLobby({ pvp: !l.options.pvp })),
     ruleItem("ULTRA-GORE", l.options.gore && !state.settings.goreOptOut, l.isHost, () => bridge.updateLobby({ gore: !l.options.gore }),
       l.options.gore && state.settings.goreOptOut ? "Host hat Ultra-Gore an, bei dir ausgeblendet (Einstellungen)" : undefined),
-    h("div", { class: "lh-item" }, h("span", { class: "lbl-sm" }, "VERSION"), h("b", { class: "num" }, "3.0.88 · NL 0.1.0")),
+    ruleItem("VERSIONS-MIX", l.options.versionMix, l.isHost && l.options.mode === "freeroam", () => bridge.updateLobby({ versionMix: !l.options.versionMix }),
+      l.options.mode === "story" ? "Story-Koop: immer gleiche Spielversion" : undefined, false),
+    versionsItem(l.players),
     h("span", { class: "grow" }),
     chip("P2P · STEAM RELAY", "info"),
   );
@@ -226,9 +241,19 @@ function updateSlots() {
   }
 }
 
+/** Zeigt die Spielversionen in der Lobby und den gemeinsamen Inhaltsstand (ältester Patch). */
+function versionsItem(players: LobbyPlayer[]): HTMLElement {
+  const patches = [...new Set(players.filter((p) => p.state === "connected" && p.patch).map((p) => p.patch!))].sort((a, b) => patchLevel(b) - patchLevel(a));
+  const common = patches.length ? patches[patches.length - 1] : "?";
+  return h("div", { class: "lh-item", "data-tip": patches.length > 1 ? `Gemeinsamer Inhaltsstand: Patch ${common}. Neuere Inhalte werden ausgeblendet bzw. ersetzt.` : "Alle auf derselben Spielversion" },
+    h("span", { class: "lbl-sm" }, "SPIELVERSIONEN"),
+    h("b", { class: "num" }, patches.map((p) => `P${p}`).join(" + ") || "—", patches.length > 1 ? h("span", { class: "mono", style: "font-size:11px;color:var(--nl-warn);margin-left:8px" }, `INHALT ${common}`) : null));
+}
+
 /** Regel im Lobby-Kopf. Für den Host klickbar (live umschalten), für Clients nur Anzeige. */
-function ruleItem(label: string, on: boolean, isHost: boolean, onToggle: () => void, tip?: string): HTMLElement {
-  const c = on ? chip("AN", "err") : chip("AUS", "ok");
+function ruleItem(label: string, on: boolean, isHost: boolean, onToggle: () => void, tip?: string, risky = true): HTMLElement {
+  // PvP/Gore „AN“ = rot (Achtung), Versions-Mix „AN“ = neutral cyan
+  const c = on ? chip("AN", risky ? "err" : "info") : chip("AUS", risky ? "ok" : "");
   const el = h(isHost ? "button" : "div", { class: `lh-item ${isHost ? "lh-toggle" : ""}`, type: isHost ? "button" : undefined,
     "data-tip": tip ?? (isHost ? `${label} für alle umschalten` : "Vom Host festgelegt") },
     h("span", { class: "lbl-sm" }, label), c);
@@ -238,6 +263,8 @@ function ruleItem(label: string, on: boolean, isHost: boolean, onToggle: () => v
   });
   return el;
 }
+
+const hostPatch = () => state.lobby?.players.find((x) => x.role === "HOST")?.patch;
 
 function playerSlot(p: LobbyPlayer, i: number, isHost: boolean): HTMLElement {
   const stateChip =
@@ -250,6 +277,7 @@ function playerSlot(p: LobbyPlayer, i: number, isHost: boolean): HTMLElement {
       h("div", { class: "pname" }, p.name, p.self ? h("span", { class: "mono mute", style: "font-size:11px;margin-left:8px" }, "(DU)") : null),
       h("div", { class: "row", style: "gap:8px;margin-top:2px" },
         h("span", { class: `role ${p.role === "HOST" ? "host" : ""}` }, p.role === "HOST" ? icon("crown") : null, p.role),
+        p.patch ? h("span", { class: `patch-tag mono ${p.patch !== hostPatch() ? "diff" : ""}`, "data-tip": p.patch !== hostPatch() ? "Andere Spielversion als der Host (Versions-Mix)" : "Spielversion" }, `PATCH ${p.patch}`) : null,
         stateChip),
     ),
     p.state === "connected" && !p.self ? pingBars(p.ping) : p.self ? h("span", { class: "mono mute", style: "font-size:12px" }, "LOKAL") : null,

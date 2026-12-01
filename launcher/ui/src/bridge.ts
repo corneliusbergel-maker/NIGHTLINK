@@ -18,6 +18,12 @@ export interface GameInstall {
   supported: boolean;
   reason?: string;             // Begründung, wenn nicht unterstützt
   detectedBy: string;          // woher die Installation stammt
+  /** Kompatibilitätsprofil (installer/dependencies.json → gameProfiles), z. B. "2.31" */
+  profile?: string | null;
+  profileStatus?: "stable" | "experimental" | "planned" | null;
+  /** Inhaltsstand für Versions-Mix: 2.31 → 231. Die Lobby nutzt den kleinsten gemeinsamen Stand. */
+  contentLevel?: number;
+  note?: string | null;
 }
 
 export interface DetectionSource { id: string; label: string; detail: string; status: "found" | "none" | "skipped"; count: number; }
@@ -46,15 +52,22 @@ export interface LobbyOptions {
   mode: "freeroam" | "story"; maxPlayers: number; pvp: boolean; rights: "host" | "trusted" | "all"; allowFun: boolean;
   /** Ultra-Gore: erzwungene Zerstückelung + mehr Blut bei NPCs/Puppets. Host-Einstellung, wird an alle verteilt (nl_gore). */
   gore: boolean;
+  /** Gemischte Spielversionen erlauben (nur Free Roam). Inhalte richten sich nach der ältesten Version in der Lobby. */
+  versionMix: boolean;
 }
-export interface LobbyPlayer { steamId: string; name: string; role: "HOST" | "SPIELER"; ping: number | null; state: "connected" | "invited" | "joining"; self?: boolean; hue: number; }
+export interface LobbyPlayer {
+  steamId: string; name: string; role: "HOST" | "SPIELER"; ping: number | null; state: "connected" | "invited" | "joining"; self?: boolean; hue: number;
+  /** Spielversion dieses Spielers (Patch), z. B. "2.31" */
+  patch?: string;
+}
 export interface Lobby { code: string; options: LobbyOptions; players: LobbyPlayer[]; isHost: boolean; }
 export interface Invite { id: string; from: Friend; code: string; mode: LobbyOptions["mode"]; }
 
 export type LobbyEvent =
   | { type: "update"; lobby: Lobby }
   | { type: "rejected"; name: string; reason: string }
-  | { type: "closed"; reason: string };
+  | { type: "closed"; reason: string }
+  | { type: "notice"; title: string; msg: string };
 
 export interface LaunchStep { id: string; label: string; detail: string; }
 

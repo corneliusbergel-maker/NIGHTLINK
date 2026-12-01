@@ -123,6 +123,7 @@ return {
 
 ## Zusammenfassung
 - **Nachtrag 2026-12-01:** 53b „Ultra-Gore an/aus“ (Nutzerwunsch), damit 68 Funktionen.
+- **Versions-Mix (gemischte Spielversionen):** Spawn-Listen (15, 16, 27, 34, 47, 48) zeigen in gemischten Lobbys nur Inhalte, die alle Spieler haben. Funktionen, die es erst in neueren Patches gibt (z. B. 22 Fahrzeugfarbe ab 2.2), sind dann für alle gesperrt. Siehe `docs/ARCHITECTURE.md` §3.8.
 - **Ohne Netzwerk (Phase 3):** 51 Funktionen (alle außer 16, 26, 34, 36–38, 50–59). Davon 31 ✅, 16 🟡, 4 🟠.
 - **Mit Netzwerk (Phase 5):** 16 Funktionen. Dazu kommen die SP-Funktionen, die im MP Host-gesteuert werden (41–44, 47–49, 60, 62).
 - **Story-Modus:** Standardmäßig sind nur SELBST-Funktionen ohne Welt-Einfluss erlaubt (Host kann freigeben).

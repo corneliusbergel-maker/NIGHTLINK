@@ -54,7 +54,7 @@ export function renderStart(): HTMLElement {
     const inst = state.selectedInstall;
     const sum = modsSummary(state.mods);
     return [
-      { label: "Spielinstallation", ok: !!inst && inst.supported, value: inst ? (inst.supported ? `${inst.store} · ${inst.exeVersion}` : "NICHT UNTERSTÜTZT") : "KEINE GEWÄHLT", go: "game", block: true },
+      { label: "Spielinstallation", ok: !!inst && inst.supported, value: inst ? (inst.supported ? `${inst.store} · ${inst.exeVersion}${inst.profileStatus === "experimental" ? ` · PROFIL ${inst.profile}` : ""}` : "NICHT UNTERSTÜTZT") : "KEINE GEWÄHLT", go: "game", block: true },
       { label: "Abhängigkeiten", ok: !!state.mods && sum.action === 0, value: state.mods ? `${sum.ok}/${sum.total} AKTUELL` : "—", go: "mods", block: true },
       { label: "Steam-Client", ok: state.steamOnline, value: state.steamOnline ? "ONLINE" : "NICHT GESTARTET", go: "", block: false },
       { label: "Lobby", ok: !!state.lobby, value: state.lobby ? `${state.lobby.code} · ${state.lobby.players.filter((p) => p.state === "connected").length} SPIELER` : "KEINE (SOLO MÖGLICH)", go: "lobby", block: false, optional: true },

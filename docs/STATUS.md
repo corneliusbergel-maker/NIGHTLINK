@@ -23,6 +23,12 @@
 - ✅ Abhängigkeits-Manifest (Entwurf) → `installer/dependencies.json`
 
 ## Phase 2 – Stand (v0.1.0-preview)
+- ✅ **Erweiterung (Nutzerwunsch): ältere Spielversionen + Versions-Mix**
+  - Kompatibilitätsprofile im Manifest (v2): 2.5 stable, 2.31 experimental, 2.3/2.21/2.2/2.13/2.12 geplant
+  - Launcher erkennt das Profil, Mod-Status nutzt dessen Zielversionen
+  - Lobby-Regel „Gemischte Spielversionen“ (Free Roam), Patch je Spieler, gemeinsamer Inhaltsstand
+  - Konzept: `docs/ARCHITECTURE.md` §3.8, Protokoll: `shared/PROTOCOL.md`
+  - ⏳ offen: Framework-Versionen fürs 2.31-Profil gegen die Release-Notizen prüfen; Profile für 2.3 und älter ermitteln
 - ✅ C#-Launcher `launcher/NightlinkLauncher` (.NET 8, WinForms + WebView2), Single-File `NIGHTLINK.exe` (self-contained, win-x64)
 - ✅ Windows-Build über GitHub Actions (`.github/workflows/release.yml`): bei jedem Push als Artefakt (erster Lauf erfolgreich am 2026-12-01), bei veröffentlichtem Release/Tag `v*` wird die Exe an das Release gehängt
 - ℹ️ Diese Arbeitsumgebung darf keine Tags pushen und keine Releases anlegen → das Release legt der Nutzer auf GitHub an (Anleitung in der Antwort / `docs/releases/v0.1.0-preview.md`)

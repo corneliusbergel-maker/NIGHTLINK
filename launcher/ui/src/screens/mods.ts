@@ -133,7 +133,7 @@ export function renderMods(): HTMLElement {
       h("div", { class: "c-12" },
         h("section", { class: "panel mods-summary", "data-augmented-ui": "tl-clip br-clip border" },
           h("div", { class: "gauge" }, gaugeText, gaugeSub),
-          h("div", { class: "sum-bar" }, gauge.el, h("div", { class: "progress-meta" }, h("span", null, "MANIFEST v1 · STAND 2026-12-01"), h("span", null, "ZIEL: PATCH 2.5 · 3.0.88.46235"))),
+          h("div", { class: "sum-bar" }, gauge.el, h("div", { class: "progress-meta" }, h("span", null, "MANIFEST v2 · STAND 2026-12-01"), h("span", null, state.selectedInstall?.profile ? `PROFIL ${state.selectedInstall.profile}${state.selectedInstall.profileStatus === "experimental" ? " (EXPERIMENTELL)" : ""} · ${state.selectedInstall.exeVersion}` : "KEIN PROFIL"))),
           h("div", { class: "row sum-actions" }, h("div", { class: "btn-wrap" }, primary), repairAll, uninstall),
         ),
       ),

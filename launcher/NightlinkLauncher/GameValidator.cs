@@ -98,6 +98,8 @@ public static class GameValidator
         var patch = ver is null ? null : m.PatchFor(ver);
         bool supported;
         string? reason = null;
+        string? note = null;
+        Manifest.GameProfile? prof = null;
 
         if (productName is not null && !productName.Contains("Cyberpunk", StringComparison.OrdinalIgnoreCase))
         {
@@ -114,25 +116,28 @@ public static class GameValidator
             supported = false;
             reason = "Die Spielversion konnte nicht gelesen werden.";
         }
-        else if (m.SupportedGameVersions.Any(v => v.FileVersion == ver))
-        {
-            supported = true;
-        }
         else
         {
-            var cur = ParseVer(ver);
-            var best = m.SupportedGameVersions.Select(v => ParseVer(v.FileVersion)).Max() ?? new Version(0, 0);
-            if (cur.Build == best.Build && cur.Major == best.Major && cur.Minor == best.Minor)
+            // Kompatibilitätsprofil suchen (exakt oder gleicher Build mit anderer Revision, z. B. Hotfix)
+            prof = m.ProfileFor(ver, out var exact);
+            if (prof is not null && !exact)
+                Log.Warn("LAUNCHER", $"Exe-Revision {ver} nicht exakt im Manifest, gleicher Build wie Profil {prof.Patch} → wird so behandelt");
+            if (prof is not null && prof.Status != "planned")
             {
-                // Gleicher Patch, andere Revision (z. B. Hotfix) → nutzbar, aber im Log vermerken
                 supported = true;
-                patch ??= m.SupportedGameVersions.First(v => ParseVer(v.FileVersion).Build == cur.Build).Patch + " (Hotfix?)";
-                Log.Warn("LAUNCHER", $"Exe-Revision {ver} nicht exakt im Manifest, gleicher Patch-Build → als kompatibel behandelt");
+                patch ??= prof.Patch;
+                if (prof.Status == "experimental")
+                    note = $"Ältere Spielversion: Kompatibilitätsprofil {prof.Patch} (experimentell) mit älteren Framework-Versionen. Spielen mit Spielern auf anderen Versionen ist im Free Roam möglich.";
             }
-            else if (cur < best)
+            else if (prof is not null)
             {
                 supported = false;
-                reason = $"Alte Spielversion{(patch is null ? "" : $" (Patch {patch})")}. Unterstützt wird Patch {m.SupportedGameVersions[^1].Patch}. Bitte das Spiel aktualisieren.";
+                reason = $"Patch {prof.Patch} wird erkannt, das Kompatibilitätsprofil ist aber noch in Arbeit. Es kommt per Manifest-Update ohne neue Exe. Bis dahin: Patch 2.31 oder 2.5 verwenden.";
+            }
+            else if (ParseVer(ver) < m.NewestKnown)
+            {
+                supported = false;
+                reason = $"Sehr alte oder unbekannte Spielversion{(patch is null ? "" : $" (Patch {patch})")}. Unterstützt werden die Patches mit Profil: {string.Join(", ", m.GameProfiles.Where(g => g.Status != "planned").Select(g => g.Patch))}.";
             }
             else
             {
@@ -143,8 +148,9 @@ public static class GameValidator
 
         if (store == "XBOX") { supported = false; reason = XboxReason; }
 
-        Log.Info("LAUNCHER", $"Validierung: {root} → {store}, Version {ver ?? "?"} (Patch {patch ?? "?"}), PL={pl}, unterstützt={supported}{(reason is null ? "" : " – " + reason)}");
-        return new GameInstall(IdFor(root), store, root, ver, patch, pl, checks, supported, reason, detectedBy);
+        Log.Info("LAUNCHER", $"Validierung: {root} → {store}, Version {ver ?? "?"} (Patch {patch ?? "?"}, Profil {prof?.Patch ?? "-"}/{prof?.Status ?? "-"}), PL={pl}, unterstützt={supported}{(reason is null ? "" : " – " + reason)}");
+        return new GameInstall(IdFor(root), store, root, ver, patch, pl, checks, supported, reason, detectedBy,
+            prof?.Patch, prof?.Status, prof?.ContentLevel ?? 0, note);
     }
 
     /// <summary>Validierung ohne Exception (für automatische Erkennung): null, wenn dort kein Spiel ist.</summary>

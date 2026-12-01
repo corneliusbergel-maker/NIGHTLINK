@@ -9,12 +9,13 @@ namespace Nightlink.Launcher;
 /// </summary>
 public sealed class Manifest
 {
-    public sealed record GameVersion(string FileVersion, string Patch, string? Note);
+    /// <summary>Kompatibilitätsprofil je Spielversion: welche Framework-Versionen zu diesem Patch passen.</summary>
+    public sealed record GameProfile(string Patch, List<string> FileVersions, string Status, int ContentLevel, Dictionary<string, string> Dependencies, string? Note);
     public sealed record Dependency(string Id, string Name, string Repo, string Version, string License, List<string> Detect, string? VersionFile, int Order);
 
     public int ManifestVersion { get; init; }
     public string NightlinkVersion { get; init; } = "";
-    public List<GameVersion> SupportedGameVersions { get; init; } = new();
+    public List<GameProfile> GameProfiles { get; init; } = new();
     public Dictionary<string, string> KnownGameVersions { get; init; } = new();
     public List<Dependency> Dependencies { get; init; } = new();
 
@@ -26,7 +27,7 @@ public sealed class Manifest
         using var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("dependencies.json")
                       ?? throw new InvalidOperationException("Eingebettetes Manifest fehlt");
         var m = JsonSerializer.Deserialize<Manifest>(s, JsonOptions.Default) ?? throw new InvalidOperationException("Manifest leer");
-        Log.Info("LAUNCHER", $"Manifest geladen: manifestVersion {m.ManifestVersion}, {m.SupportedGameVersions.Count} Spielversion(en), {m.Dependencies.Count} Abhängigkeiten");
+        Log.Info("LAUNCHER", $"Manifest geladen: manifestVersion {m.ManifestVersion}, Profile: {string.Join(", ", m.GameProfiles.Select(p => $"{p.Patch}({p.Status})"))}, {m.Dependencies.Count} Abhängigkeiten");
         return m;
     }
 
@@ -34,7 +35,33 @@ public sealed class Manifest
     public string? PatchFor(string fileVersion)
     {
         if (KnownGameVersions.TryGetValue(fileVersion, out var p)) return p;
-        var sup = SupportedGameVersions.FirstOrDefault(v => v.FileVersion == fileVersion);
-        return sup?.Patch;
+        return ProfileFor(fileVersion, out _)?.Patch;
+    }
+
+    /// <summary>
+    /// Profil zu einer Exe-Version: exakter Treffer oder gleicher Build (andere Revision, z. B. Hotfix).
+    /// </summary>
+    public GameProfile? ProfileFor(string fileVersion, out bool exact)
+    {
+        exact = false;
+        var hit = GameProfiles.FirstOrDefault(g => g.FileVersions.Contains(fileVersion));
+        if (hit is not null) { exact = true; return hit; }
+        var v = GameValidator.ParseVer(fileVersion);
+        return GameProfiles.FirstOrDefault(g => g.FileVersions.Any(f =>
+        {
+            var pv = GameValidator.ParseVer(f);
+            return pv.Major == v.Major && pv.Minor == v.Minor && pv.Build == v.Build;
+        }));
+    }
+
+    /// <summary>Neuester Patch mit Profil (zum Vergleich „älter/neuer“).</summary>
+    public Version NewestKnown => GameProfiles.SelectMany(g => g.FileVersions).Select(GameValidator.ParseVer).DefaultIfEmpty(new Version(0, 0)).Max()!;
+
+    /// <summary>Ziel-Version einer Abhängigkeit für ein Profil (fällt auf den Standard zurück).</summary>
+    public string TargetFor(string depId, string? profilePatch)
+    {
+        var prof = GameProfiles.FirstOrDefault(g => g.Patch == profilePatch);
+        if (prof is not null && prof.Dependencies.TryGetValue(depId, out var v)) return v;
+        return Dependencies.First(d => d.Id == depId).Version;
     }
 }

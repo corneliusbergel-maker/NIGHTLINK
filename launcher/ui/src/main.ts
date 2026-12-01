@@ -212,6 +212,7 @@ async function start(mode: "real" | Scenario) {
     if (e.type === "update") update({ lobby: e.lobby });
     else if (e.type === "rejected") toast(`Beitritt abgelehnt: ${e.name}`, e.reason, "err", 8000);
     else if (e.type === "closed") { update({ lobby: null, netbridge: "off" }); toast("Lobby geschlossen", e.reason, "warn"); }
+    else if (e.type === "notice") toast(e.title, e.msg, "info", 9000);
   });
   buildShell();
   buildDevPanel(mode);

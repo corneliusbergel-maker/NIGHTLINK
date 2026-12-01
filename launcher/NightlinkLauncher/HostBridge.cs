@@ -167,7 +167,8 @@ public sealed class HostBridge
             case "mods.get":
             {
                 var path = p["path"]?.GetValue<string>() ?? throw new ArgumentException("path fehlt");
-                return await Task.Run(() => ModStatus.Read(path));
+                var profile = p["profile"]?.GetValue<string>();
+                return await Task.Run(() => ModStatus.Read(path, profile));
             }
 
             case "logs.export":

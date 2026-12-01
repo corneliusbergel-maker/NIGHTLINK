@@ -17,7 +17,11 @@ public sealed record GameInstall(
     List<Check> Checks,
     bool Supported,
     string? Reason,
-    string DetectedBy);
+    string DetectedBy,
+    string? Profile = null,        // Kompatibilitätsprofil, z. B. "2.31"
+    string? ProfileStatus = null,  // stable | experimental | planned
+    int ContentLevel = 0,          // für Versions-Mix: kleinster gemeinsamer Inhaltsstand (2.31 → 231)
+    string? Note = null);
 
 public sealed record DetectionSource(string Id, string Label, string Detail, string Status, int Count); // found | none | skipped
 

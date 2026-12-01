@@ -7,12 +7,18 @@
 - Lobby-Metadaten (Steam):
   - `nl_proto` = Protokollversion
   - `nl_mod` = NIGHTLINK-Version (SemVer)
-  - `nl_game` = Exe-Dateiversion des Hosts, z. B. `3.0.88.46235`
+  - `nl_game` = Patch des Hosts (Profil), z. B. `2.5`; `nl_gamebuild` = Exe-Dateiversion, z. B. `3.0.88.46235`
+  - `nl_mix` = `0` | `1`: gemischte Spielversionen erlaubt (nur Free Roam)
+  - `nl_content` = aktueller gemeinsamer Inhaltsstand der Lobby (z. B. `231`)
   - `nl_mode` = `freeroam` | `story`
   - `nl_pvp` = `0` | `1`
   - `nl_gore` = `0` | `1` (Ultra-Gore, Host-Regel, live änderbar)
   - `nl_max` = maximale Spielerzahl
-- Beitritt nur, wenn `nl_proto`, `nl_mod` (Major.Minor) und `nl_game` gleich sind. Sonst Meldung mit beiden Versionen.
+- **Beitritt erlaubt**, wenn
+  1. `nl_proto` und `nl_mod` (Major.Minor) gleich sind und
+  2. der Client ein Kompatibilitätsprofil hat (stable/experimental) und
+  3. entweder sein Patch gleich `nl_game` ist oder `nl_mix=1` gilt (nie im Story-Koop).
+- Sonst kommt eine Meldung mit beiden Versionen und, wo passend, dem Tipp „Gemischte Spielversionen erlauben“.
 
 ## Transportschichten
 1. **Steam P2P** (`ISteamNetworkingMessages`) zwischen netbridge-Prozessen:
@@ -32,8 +38,10 @@
 ## Nachrichtentypen (Auszug)
 | ID | Name | Kanal | Richtung | Inhalt |
 |---|---|---|---|---|
-| 0x01 | HELLO | rel | C→H | proto, modVersion, gameVersion, steamId, Anzeigename |
-| 0x02 | WELCOME | rel | H→C | Spieler-Slot, Lobby-Einstellungen, Rechte, Weltzustand (Zeit, Wetter) |
+| 0x01 | HELLO | rel | C→H | proto, modVersion, gamePatch, gameBuild, contentLevel, steamId, Anzeigename |
+| 0x02 | WELCOME | rel | H→C | Spieler-Slot, Lobby-Einstellungen, Rechte, Weltzustand (Zeit, Wetter), gemeinsamer Inhaltsstand |
+| 0x06 | CONTENT_OFFER | rel | C→H | Hash-Listen der spawnbaren Records je Kategorie (Fahrzeug, Waffe, NPC, Wetter), komprimiert |
+| 0x07 | CONTENT_COMMON | rel | H→alle | Schnittmenge aller Spieler + `contentLevel`; bei jedem Beitritt/Verlassen neu |
 | 0x03 | REJECT | rel | H→C | Grundcode + Text |
 | 0x04 | PLAYER_JOIN / 0x05 PLAYER_LEAVE | rel | H→alle | Slot, steamId, Name, Aussehen-Blob |
 | 0x10 | PLAYER_SNAPSHOT | unrel | C→H→alle | Slot, Tick, Position (3× int32, cm), Yaw/Pitch (2× int16), Velocity (3× int16, cm/s), Locomotion-State (uint8), Flags (Waffe gezogen, zielt, duckt, im Fahrzeug), Waffen-Record-Hash (uint64), Fahrzeug-Netz-ID (uint16) |
@@ -48,6 +56,11 @@
 | 0x42 | LOBBY_RULES | rel | H→alle | geänderte Regeln (PvP, Ultra-Gore, Rechte) |
 | 0x60 | PING / 0x61 PONG | unrel | beidseitig | Zeitstempel |
 | 0x70 | QUEST_FACT | rel | H→alle | Story-Modus: Fact-Name-Hash, Wert |
+
+## Versions-Mix: unbekannte Inhalte
+- Jede TweakDB-ID im Protokoll (Fahrzeug, Waffe, Kleidung, NPC, Wetter) wird beim Empfänger mit `TweakDB:GetRecord` geprüft.
+- Fehlt sie: Ersatz aus derselben Klasse (Fallback-Tabelle je Kategorie), Log-Eintrag `[CORE] Fallback <id> → <ersatz>`.
+- Das Mod-Menü bietet in gemischten Lobbys nur Inhalte aus `CONTENT_COMMON` an.
 
 ## Tickrate & Interpolation
 - Senden: 20 Hz (Snapshots), Fahrzeuge 30 Hz.
