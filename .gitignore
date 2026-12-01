@@ -1,0 +1,16 @@
+# Build (.NET) – bewusst nicht pauschal 'bin/', weil Mod-Pakete bin\x64 enthalten
+**/bin/Debug/
+**/bin/Release/
+**/obj/
+out/
+build/
+dist/
+*.user
+.vs/
+# Node
+node_modules/
+# Logs & lokale Daten
+logs/*
+!logs/.gitkeep
+# Steamworks SDK (darf nicht ins öffentliche Repo)
+netbridge/third_party/steamworks_sdk/

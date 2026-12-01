@@ -1,0 +1,34 @@
+# NIGHTLINK
+
+**Koop-Multiplayer + Mod-Menü + Launcher für Cyberpunk 2077 (PC)** – inoffizielles Fan-Projekt.
+
+> ⚠️ **Status: Phase 0 (Planung).** Es gibt noch nichts zu installieren. Fortschritt: [`docs/STATUS.md`](docs/STATUS.md)
+
+## Bestandteile
+| Teil | Was es tut |
+|---|---|
+| **NIGHTLINK Launcher** (`NIGHTLINK.exe`) | findet das Spiel (Steam, GOG, Epic, manuell), installiert die nötigen Mods mit Backup, Lobby mit Steam-Freunden, startet das Spiel |
+| **NIGHTLINK Core** | Multiplayer-Synchronisation über Steam-P2P (Free Roam, später experimenteller Story-Koop) |
+| **NIGHTLINK Menu** („ICE-BREAKER“) | Mod-Menü im Spiel, Taste **Einfg/Insert**, 67 Funktionen |
+
+## Unterstützte Spielversionen
+- Cyberpunk 2077 **Patch 2.5** (PC) über **Steam, GOG oder Epic**.
+- **Xbox-App / Microsoft Store / Game Pass: nicht unterstützt.** RED4ext und Cyber Engine Tweaks laufen dort nicht. Der Launcher erkennt diese Version und zeigt einen Hinweis.
+- Alle Mitspieler brauchen dieselbe Spielversion und dieselbe NIGHTLINK-Version. Der Store ist egal.
+- **Steam muss bei allen Spielern laufen**, auch bei GOG/Epic, weil Lobby und Verbindung über Steam laufen.
+
+## Wichtiger Hinweis zu Spacewar (AppID 480)
+NIGHTLINK nutzt für Lobby und P2P Valves öffentliche Steamworks-Test-App **Spacewar (AppID 480)**. Das ist für privates Spielen mit Freunden gedacht. Während NIGHTLINK läuft, zeigt Steam bei dir eventuell „Spacewar“ als Spiel an. Für eine öffentliche Veröffentlichung bräuchte das Projekt eine **eigene Steam-AppID**.
+
+## Rückgängig machen
+Vor jeder Installation legt der Launcher ein Backup an. „Deinstallieren“ stellt den Originalzustand wieder her.
+
+## Dokumentation
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) – Architektur, Versionen, Risiken, Machbarkeit
+- [`docs/DESIGN.md`](docs/DESIGN.md) – Design-System
+- [`docs/MENU_FEATURES.md`](docs/MENU_FEATURES.md) – alle Menü-Funktionen
+- [`shared/PROTOCOL.md`](shared/PROTOCOL.md) – Netzwerkprotokoll
+- [`CREDITS.md`](CREDITS.md) – Quellen und Lizenzen
+
+---
+Cyberpunk 2077 ist eine Marke von CD PROJEKT S.A. Dieses Projekt steht in keiner Verbindung zu CD PROJEKT RED und enthält keine Assets des Spiels.

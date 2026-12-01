@@ -1,0 +1,81 @@
+{
+  "$comment": "NIGHTLINK Abhaengigkeits- und Kompatibilitaets-Manifest. Der Launcher laedt die aktuelle Fassung aus dem GitHub-Repo und faellt auf die eingebettete zurueck. Stand: 2026-12-01 (Phase 0).",
+  "manifestVersion": 1,
+  "nightlinkVersion": "0.0.0-phase0",
+  "supportedGameVersions": [
+    {
+      "fileVersion": "3.0.88.46235",
+      "patch": "2.5",
+      "note": "Patch 2.5 laut RED4ext.SDK. Ob Hotfix 2.500.200 die Build-Nummer aendert, ist nicht verifiziert (Phase 2 pruefen)."
+    }
+  ],
+  "unsupportedStores": [
+    {
+      "store": "XBOX",
+      "reason": "RED4ext unterstuetzt die Xbox-/Microsoft-Store-PC-Version nicht (RED4ext Issue #159, 'not planned'). CET haengt davon ab."
+    }
+  ],
+  "dependencies": [
+    {
+      "id": "red4ext",
+      "name": "RED4ext",
+      "repo": "wopss/RED4ext",
+      "version": "1.31.1",
+      "license": "MIT",
+      "assetPattern": "^red4ext_.*\\.zip$",
+      "detect": ["red4ext/RED4ext.dll", "bin/x64/winmm.dll"],
+      "order": 1
+    },
+    {
+      "id": "cet",
+      "name": "Cyber Engine Tweaks",
+      "repo": "maximegmd/CyberEngineTweaks",
+      "version": "1.38.1",
+      "license": "GPL-3.0 (mit Ausnahme fuer Mods)",
+      "assetPattern": "^cet_.*\\.zip$",
+      "detect": ["bin/x64/plugins/cyber_engine_tweaks.asi", "bin/x64/plugins/cyber_engine_tweaks/"],
+      "order": 2
+    },
+    {
+      "id": "redscript",
+      "name": "redscript",
+      "repo": "jac3km4/redscript",
+      "version": "1.0.2",
+      "license": "MIT",
+      "assetPattern": "^redscript-.*\\.zip$",
+      "detect": ["engine/tools/scc.exe", "r6/config/cybercmd/scc.toml"],
+      "order": 3
+    },
+    {
+      "id": "codeware",
+      "name": "Codeware",
+      "repo": "psiberx/cp2077-codeware",
+      "version": "1.21.6",
+      "license": "MIT",
+      "assetPattern": "^Codeware-.*\\.zip$",
+      "detect": ["red4ext/plugins/Codeware/Codeware.dll"],
+      "order": 4
+    },
+    {
+      "id": "archivexl",
+      "name": "ArchiveXL",
+      "repo": "psiberx/cp2077-archive-xl",
+      "version": "1.28.13",
+      "license": "MIT",
+      "assetPattern": "^ArchiveXL-.*\\.zip$",
+      "detect": ["red4ext/plugins/ArchiveXL/ArchiveXL.dll"],
+      "order": 5
+    },
+    {
+      "id": "tweakxl",
+      "name": "TweakXL",
+      "repo": "psiberx/cp2077-tweak-xl",
+      "version": "1.12.2",
+      "license": "MIT",
+      "assetPattern": "^TweakXL-.*\\.zip$",
+      "detect": ["red4ext/plugins/TweakXL/TweakXL.dll"],
+      "order": 6
+    }
+  ],
+  "$todo": "assetPattern/detect-Pfade werden in Phase 2 gegen die echten Release-ZIPs geprueft (Phase 0 konnte die Release-Assets nicht herunterladen)."
+}
