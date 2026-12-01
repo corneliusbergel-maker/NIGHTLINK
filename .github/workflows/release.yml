@@ -1,10 +1,13 @@
-# Baut NIGHTLINK.exe auf Windows und veröffentlicht sie als GitHub-Release.
-# Auslöser: ein Tag „v…“ (z. B. v0.1.0-preview), ein veröffentlichtes Release oder manuell.
-name: Release NIGHTLINK.exe
+# Baut NIGHTLINK.exe auf Windows.
+# - Bei jedem Push auf main/claude/**: nur Build-Prüfung, Exe als Actions-Artefakt (kein Release).
+# - Bei einem veröffentlichten Release, einem Tag „v…“ oder manuell: Exe + Prüfsumme werden an das Release gehängt.
+name: Build & Release NIGHTLINK.exe
 
 on:
   push:
     tags: ["v*"]
+    branches: ["main", "claude/**"]
+    paths: ["launcher/**", "installer/**", ".github/workflows/**", "docs/releases/**"]
   release:
     types: [published]
   workflow_dispatch:
@@ -17,7 +20,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.event.inputs.tag || github.event.release.tag_name || github.ref_name }}
+  group: nightlink-${{ github.event.inputs.tag || github.event.release.tag_name || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -58,7 +61,17 @@ jobs:
           Write-Host "SHA256: $h"
           Get-Item out/NIGHTLINK.exe | Format-List Name, Length
 
+      - name: Exe als Build-Artefakt hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: NIGHTLINK-exe
+          path: |
+            out/NIGHTLINK.exe
+            out/NIGHTLINK.exe.sha256.txt
+          retention-days: 30
+
       - name: Release-Notizen wählen
+        if: github.event_name == 'release' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
         id: notes
         shell: pwsh
         run: |
@@ -67,6 +80,7 @@ jobs:
           "file=$f" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
 
       - name: Release veröffentlichen
+        if: github.event_name == 'release' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG }}
