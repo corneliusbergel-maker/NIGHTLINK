@@ -17,6 +17,8 @@ Cyberpunk 2077 und alle zugehörigen Marken gehören CD PROJEKT S.A.
 | Projekt | Autor | Link | Lizenz | Was übernommen wird |
 |---|---|---|---|---|
 | augmented-ui 2.0.0 | James0x57 / PropJockey | https://github.com/propjockey/augmented-ui | BSD-2-Clause | CSS-Framework im Launcher (Panels, Karten) |
+| Microsoft.Web.WebView2 (SDK 1.0.4258.31) | Microsoft | https://www.nuget.org/packages/Microsoft.Web.WebView2 | BSD-3-Clause | WebView2-Steuerelement im Launcher (`NIGHTLINK.exe`) |
+| .NET 8 Runtime (in der Exe enthalten) | Microsoft / .NET Foundation | https://github.com/dotnet/runtime | MIT | Laufzeit der self-contained `NIGHTLINK.exe` |
 | Steamworks.NET | Riley Labrecque | https://github.com/rlabrecque/Steamworks.NET | MIT | Steam-Anbindung der netbridge (ab Phase 4) |
 | Rajdhani, Orbitron, Share Tech Mono | Indian Type Foundry / Matt McInerney / Carrois | via @fontsource (npm) | SIL OFL 1.1 | Launcher-Schriften (eingebettet als WOFF2) |
 | Codeware-Wiki-Beispiele | psiberx | https://github.com/psiberx/cp2077-codeware/wiki | MIT | Snippets für Callbacks, Entity-Spawn, Wetter (ab Phase 3) |

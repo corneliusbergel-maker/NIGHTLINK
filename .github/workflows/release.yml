@@ -1,0 +1,78 @@
+# Baut NIGHTLINK.exe auf Windows und veröffentlicht sie als GitHub-Release.
+# Auslöser: ein Tag „v…“ (z. B. v0.1.0-preview), ein veröffentlichtes Release oder manuell.
+name: Release NIGHTLINK.exe
+
+on:
+  push:
+    tags: ["v*"]
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release-Tag (z. B. v0.1.0-preview)"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.event.release.tag_name || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.event.release.tag_name || github.ref_name }}
+    steps:
+      - name: Quellcode holen
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Oberfläche bauen (Typprüfung + Bundle)
+        working-directory: launcher/ui
+        run: |
+          npm ci
+          npm run check
+
+      - name: .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: NIGHTLINK.exe bauen (Single-File, self-contained, win-x64)
+        run: dotnet publish launcher/NightlinkLauncher/NightlinkLauncher.csproj -c Release -o out
+
+      - name: Prüfsumme
+        shell: pwsh
+        run: |
+          $h = (Get-FileHash out/NIGHTLINK.exe -Algorithm SHA256).Hash
+          "$h  NIGHTLINK.exe" | Out-File -Encoding ascii out/NIGHTLINK.exe.sha256.txt
+          Write-Host "SHA256: $h"
+          Get-Item out/NIGHTLINK.exe | Format-List Name, Length
+
+      - name: Release-Notizen wählen
+        id: notes
+        shell: pwsh
+        run: |
+          $f = "docs/releases/$env:TAG.md"
+          if (-not (Test-Path $f)) { $f = "docs/releases/default.md" }
+          "file=$f" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
+
+      - name: Release veröffentlichen
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG }}
+          name: NIGHTLINK ${{ env.TAG }}
+          body_path: ${{ steps.notes.outputs.file }}
+          prerelease: ${{ contains(env.TAG, 'preview') || contains(env.TAG, 'alpha') || contains(env.TAG, 'beta') }}
+          files: |
+            out/NIGHTLINK.exe
+            out/NIGHTLINK.exe.sha256.txt

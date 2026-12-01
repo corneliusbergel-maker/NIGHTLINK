@@ -1,7 +1,7 @@
 {
   "$comment": "NIGHTLINK Abhaengigkeits- und Kompatibilitaets-Manifest. Der Launcher laedt die aktuelle Fassung aus dem GitHub-Repo und faellt auf die eingebettete zurueck. Stand: 2026-12-01 (Phase 0).",
   "manifestVersion": 1,
-  "nightlinkVersion": "0.0.0-phase0",
+  "nightlinkVersion": "0.1.0-preview",
   "supportedGameVersions": [
     {
       "fileVersion": "3.0.88.46235",
@@ -9,6 +9,22 @@
       "note": "Patch 2.5 laut RED4ext.SDK. Ob Hotfix 2.500.200 die Build-Nummer aendert, ist nicht verifiziert (Phase 2 pruefen)."
     }
   ],
+  "knownGameVersions": {
+    "3.0.74.53121": "2.0",
+    "3.0.74.63017": "2.01",
+    "3.0.75.25522": "2.02",
+    "3.0.76.4238": "2.1",
+    "3.0.76.41558": "2.11",
+    "3.0.76.55031": "2.12",
+    "3.0.76.64179": "2.12a",
+    "3.0.77.64623": "2.13",
+    "3.0.78.41888": "2.2",
+    "3.0.78.57301": "2.21",
+    "3.0.80.33925": "2.3",
+    "3.0.80.51928": "2.31",
+    "3.0.88.46235": "2.5"
+  },
+  "$knownGameVersionsSource": "RED4ext.SDK include/RED4ext/Api/v1/Runtime.hpp (RED4EXT_V1_RUNTIME_VERSION_*)",
   "unsupportedStores": [
     {
       "store": "XBOX",
@@ -23,8 +39,12 @@
       "version": "1.31.1",
       "license": "MIT",
       "assetPattern": "^red4ext_.*\\.zip$",
-      "detect": ["red4ext/RED4ext.dll", "bin/x64/winmm.dll"],
-      "order": 1
+      "detect": [
+        "red4ext/RED4ext.dll",
+        "bin/x64/winmm.dll"
+      ],
+      "order": 1,
+      "versionFile": "red4ext/RED4ext.dll"
     },
     {
       "id": "cet",
@@ -33,8 +53,12 @@
       "version": "1.38.1",
       "license": "GPL-3.0 (mit Ausnahme fuer Mods)",
       "assetPattern": "^cet_.*\\.zip$",
-      "detect": ["bin/x64/plugins/cyber_engine_tweaks.asi", "bin/x64/plugins/cyber_engine_tweaks/"],
-      "order": 2
+      "detect": [
+        "bin/x64/plugins/cyber_engine_tweaks.asi",
+        "bin/x64/plugins/cyber_engine_tweaks/"
+      ],
+      "order": 2,
+      "versionFile": "bin/x64/plugins/cyber_engine_tweaks.asi"
     },
     {
       "id": "redscript",
@@ -43,8 +67,12 @@
       "version": "1.0.2",
       "license": "MIT",
       "assetPattern": "^redscript-.*\\.zip$",
-      "detect": ["engine/tools/scc.exe", "r6/config/cybercmd/scc.toml"],
-      "order": 3
+      "detect": [
+        "engine/tools/scc.exe",
+        "r6/config/cybercmd/scc.toml"
+      ],
+      "order": 3,
+      "versionFile": "engine/tools/scc.exe"
     },
     {
       "id": "codeware",
@@ -53,8 +81,11 @@
       "version": "1.21.6",
       "license": "MIT",
       "assetPattern": "^Codeware-.*\\.zip$",
-      "detect": ["red4ext/plugins/Codeware/Codeware.dll"],
-      "order": 4
+      "detect": [
+        "red4ext/plugins/Codeware/Codeware.dll"
+      ],
+      "order": 4,
+      "versionFile": "red4ext/plugins/Codeware/Codeware.dll"
     },
     {
       "id": "archivexl",
@@ -63,8 +94,11 @@
       "version": "1.28.13",
       "license": "MIT",
       "assetPattern": "^ArchiveXL-.*\\.zip$",
-      "detect": ["red4ext/plugins/ArchiveXL/ArchiveXL.dll"],
-      "order": 5
+      "detect": [
+        "red4ext/plugins/ArchiveXL/ArchiveXL.dll"
+      ],
+      "order": 5,
+      "versionFile": "red4ext/plugins/ArchiveXL/ArchiveXL.dll"
     },
     {
       "id": "tweakxl",
@@ -73,8 +107,11 @@
       "version": "1.12.2",
       "license": "MIT",
       "assetPattern": "^TweakXL-.*\\.zip$",
-      "detect": ["red4ext/plugins/TweakXL/TweakXL.dll"],
-      "order": 6
+      "detect": [
+        "red4ext/plugins/TweakXL/TweakXL.dll"
+      ],
+      "order": 6,
+      "versionFile": "red4ext/plugins/TweakXL/TweakXL.dll"
     }
   ],
   "$todo": "assetPattern/detect-Pfade werden in Phase 2 gegen die echten Release-ZIPs geprueft (Phase 0 konnte die Release-Assets nicht herunterladen)."

@@ -1,0 +1,62 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- NIGHTLINK Launcher: WinForms-Host mit WebView2. Die Oberfläche (launcher/ui/dist/index.html) ist eingebettet. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>NIGHTLINK</AssemblyName>
+    <RootNamespace>Nightlink.Launcher</RootNamespace>
+    <Version>0.1.0</Version>
+    <InformationalVersion>0.1.0-preview</InformationalVersion>
+    <Product>NIGHTLINK Launcher</Product>
+    <Company>NIGHTLINK contributors</Company>
+    <Description>NIGHTLINK – Koop-Mod-Launcher für Cyberpunk 2077 (inoffizielles Fan-Projekt)</Description>
+    <Copyright>MIT License</Copyright>
+    <ApplicationIcon>assets\nightlink.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Erlaubt den Build auch unter Linux/macOS (CI baut auf Windows) -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <SatelliteResourceLanguages>de;en</SatelliteResourceLanguages>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <!-- Einzelne, selbstständige NIGHTLINK.exe (kein installiertes .NET nötig) -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>embedded</DebugType>
+    <!-- keine WebView2-XML-Dokus neben die Exe kopieren -->
+    <AllowedReferenceRelatedFileExtensions>.pdb</AllowedReferenceRelatedFileExtensions>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4258.31" />
+  </ItemGroup>
+
+  <!--
+    Build-Prüfung unter Linux (Entwicklungs-Container): Das Linux-SDK enthält die WindowsDesktop-Targets nicht.
+    Dort wird nur die WinForms-Referenz eingebunden, um den Code zu kompilieren. Die ausgelieferte NIGHTLINK.exe
+    wird immer auf Windows gebaut (GitHub Actions, .github/workflows/release.yml).
+  -->
+  <PropertyGroup Condition="'$(OS)' != 'Windows_NT'">
+    <ImportWindowsDesktopTargets>false</ImportWindowsDesktopTargets>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(OS)' != 'Windows_NT'">
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
+    <Using Include="System.Windows.Forms" />
+    <Using Include="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\ui\dist\index.html" LogicalName="ui.index.html" />
+    <EmbeddedResource Include="..\..\installer\dependencies.json" LogicalName="dependencies.json" />
+  </ItemGroup>
+
+</Project>

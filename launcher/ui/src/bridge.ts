@@ -28,11 +28,12 @@ export interface ScanDrive { letter: string; label: string; type: DriveType; sta
 export interface ScanOptions { includeRemovable: boolean; includeNetwork: boolean; }
 export interface ScanProgress { drive: string; currentPath: string; scannedDirs: number; found: number; percent: number; drives: ScanDrive[]; }
 
-export type DepStatus = "ok" | "outdated" | "missing" | "broken";
+export type DepStatus = "ok" | "outdated" | "missing" | "broken" | "unknown";
 export interface ModDep {
   id: string; name: string; repo: string; license: string;
   installed: string | null; target: string; status: DepStatus;
   own?: boolean;  // NIGHTLINK-eigene Komponente
+  note?: string | null;
 }
 export interface Backup { id: string; created: string; label: string; files: number; size: number; }
 export interface ModState { deps: ModDep[]; backups: Backup[]; cetOverlayKey: string; }
@@ -58,11 +59,17 @@ export type LobbyEvent =
 export interface LaunchStep { id: string; label: string; detail: string; }
 
 export type LogLevel = "DEBUG" | "INFO" | "WARN" | "ERROR";
-export type LogSource = "LAUNCHER" | "NETBRIDGE" | "CORE" | "CET";
+export type LogSource = "LAUNCHER" | "NETBRIDGE" | "CORE" | "CET" | "UI";
 export interface LogLine { ts: string; level: LogLevel; src: LogSource; msg: string; }
+
+/** Was die aktive Bridge wirklich kann. Die Vorschau-Exe (v0.1.0) erkennt echt, installiert/verbindet/startet aber noch nicht. */
+export interface BridgeCaps { realDetection: boolean; install: boolean; lobby: boolean; launch: boolean; }
 
 export interface Bridge {
   readonly isMock: boolean;
+  /** "host" = echte Daten aus der NIGHTLINK.exe, "demo" = Simulation (Prototyp/Demo-Modus) */
+  readonly mode: "host" | "demo";
+  readonly caps: BridgeCaps;
   steamUser(): { name: string; steamId: string; online: boolean };
   systemChecks(): Promise<SystemCheck[]>;
   detectInstalls(): Promise<{ sources: DetectionSource[]; installs: GameInstall[] }>;
@@ -72,10 +79,11 @@ export interface Bridge {
    */
   scanDrives(opts: ScanOptions, onProgress: (p: ScanProgress) => void, onFound: (inst: GameInstall) => void, signal: AbortSignal): Promise<GameInstall[]>;
   pickFolder(): Promise<GameInstall | null>;
-  validateDropped(fileName: string, path: string): Promise<GameInstall>;
+  /** Per Drag & Drop abgelegte Datei prüfen (in der Exe liefert WebView2 den echten Pfad). */
+  validateDropped(file: File): Promise<GameInstall>;
   /** Prüft einen vom Nutzer eingegebenen Pfad: Spielordner, bin\x64-Ordner oder direkt die Exe. Wirft mit verständlicher Meldung. */
   validatePath(path: string): Promise<GameInstall>;
-  getMods(installId: string): Promise<ModState>;
+  getMods(install: GameInstall): Promise<ModState>;
   installDeps(ids: string[], onProgress: (id: string, phase: InstallPhase, pct: number, log: string) => void): Promise<void>;
   uninstallAll(onLog: (log: string) => void): Promise<void>;
   restoreBackup(id: string): Promise<void>;
@@ -96,5 +104,7 @@ export interface Bridge {
   onLog(cb: (l: LogLine) => void): () => void;
   exportLogs(): Promise<string>;
   openFolder(kind: "logs" | "backups" | "game"): void;
-  window(cmd: "min" | "max" | "close"): void;
+  /** Öffnet eine Webseite im Standardbrowser (nur GitHub/Microsoft). */
+  openUrl(url: string): void;
+  window(cmd: "min" | "max" | "close" | "drag"): void;
 }

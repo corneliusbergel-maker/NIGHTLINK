@@ -73,6 +73,8 @@ function deps(s: Scenario): ModDep[] {
 
 export class MockBridge implements Bridge {
   readonly isMock = true;
+  readonly mode = "demo" as const;
+  readonly caps = { realDetection: false, install: true, lobby: true, launch: true };
   private lobbyCbs: ((e: LobbyEvent) => void)[] = [];
   private logCbs: ((l: LogLine) => void)[] = [];
   private logs: LogLine[] = [];
@@ -138,6 +140,7 @@ export class MockBridge implements Bridge {
     return name;
   }
   openFolder(kind: string) { this.log("INFO", "LAUNCHER", `Ordner öffnen: ${kind}`); }
+  openUrl(url: string) { window.open(url, "_blank", "noopener"); }
   window(cmd: string) { this.log("DEBUG", "LAUNCHER", `Fenster: ${cmd} (im Prototyp ohne Wirkung)`); }
 
   // ---------------- Systemcheck ----------------
@@ -249,11 +252,11 @@ export class MockBridge implements Bridge {
     return { ...STEAM_INSTALL, id: "manual-1", store: "OTHER" as const, path: "E:\\Spiele\\Cyberpunk 2077", detectedBy: "Manuell gewählt" };
   }
 
-  async validateDropped(fileName: string, path: string) {
+  async validateDropped(file: File) {
     await sleep(500);
-    if (fileName.toLowerCase() !== "cyberpunk2077.exe") throw new Error(`„${fileName}“ ist nicht Cyberpunk2077.exe`);
-    this.log("INFO", "LAUNCHER", `Drag & Drop: ${path || fileName} validiert`);
-    return { ...STEAM_INSTALL, id: "drop-" + Date.now(), store: "OTHER" as const, path: path || "F:\\Games\\Cyberpunk 2077", detectedBy: "Drag & Drop" };
+    if (file.name.toLowerCase() !== "cyberpunk2077.exe") throw new Error(`„${file.name}“ ist nicht Cyberpunk2077.exe`);
+    this.log("INFO", "LAUNCHER", `Drag & Drop: ${file.name} validiert`);
+    return { ...STEAM_INSTALL, id: "drop-" + Date.now(), store: "OTHER" as const, path: "F:\\Games\\Cyberpunk 2077", detectedBy: "Drag & Drop" };
   }
 
   // ---------------- Mods ----------------

@@ -7,7 +7,7 @@ import { toast } from "../toast";
 
 export async function refreshMods() {
   if (!state.selectedInstall || !state.selectedInstall.supported) { update({ mods: null }); return; }
-  update({ mods: await bridge.getMods(state.selectedInstall.id) });
+  update({ mods: await bridge.getMods(state.selectedInstall) });
 }
 
 const PHASE_LABEL: Record<InstallPhase, string> = {
@@ -58,14 +58,19 @@ export function renderMods(): HTMLElement {
     const status =
       d.status === "ok" ? chip("AKTUELL", "ok") :
       d.status === "outdated" ? chip("UPDATE", "warn") :
-      d.status === "missing" ? chip("FEHLT", "err") : chip("DEFEKT", "err");
+      d.status === "missing" ? chip(d.own ? "IN ARBEIT" : "FEHLT", d.own ? "info" : "err") :
+      d.status === "unknown" ? chip("INSTALLIERT ?", "info") : chip("DEFEKT", "err");
+    const canInstall = bridge.caps.install;
     const act =
+      // Vorschau-Exe: noch kein automatisches Installieren → Link zur offiziellen Release-Seite
+      !canInstall ? (d.own ? h("span", { class: "mono mute", style: "font-size:11px" }, "KOMMT MIT PHASE 3") :
+        button("Release-Seite", { variant: "ghost sm", icon: "link", tip: `github.com/${d.repo}/releases öffnen`, onClick: () => bridge.openUrl(`https://github.com/${d.repo}/releases`) })) :
       d.status === "ok" ? button("Reparieren", { variant: "ghost sm", icon: "repair", disabled: busy, onClick: () => runInstall([d.id], "Reparieren") }) :
       button(d.status === "missing" ? "Installieren" : "Aktualisieren", { variant: "cyan sm", icon: "download", disabled: busy, onClick: () => runInstall([d.id], d.status === "missing" ? "Installieren" : "Aktualisieren") });
     return h("tr", null,
       h("td", null, h("div", { class: "name" }, d.name, d.own ? h("span", { class: "own-tag mono" }, "NIGHTLINK") : null), h("div", { class: "sub" }, `github.com/${d.repo}`)),
       h("td", { class: "mono dim" }, d.license),
-      h("td", { class: "num" }, d.installed ?? h("span", { class: "mute" }, "—")),
+      h("td", { class: "num", "data-tip": d.note ?? undefined }, d.installed ?? h("span", { class: "mute" }, d.status === "unknown" ? "?" : "—")),
       h("td", { class: "num" }, d.target),
       h("td", null, status),
       h("td", { style: "width:120px" }, bar.el, phase),
@@ -91,7 +96,7 @@ export function renderMods(): HTMLElement {
       h("thead", null, h("tr", null, ...["Komponente", "Lizenz", "Installiert", "Ziel", "Status", "", ""].map((t) => h("th", null, t)))),
       h("tbody", null, ...m.deps.map(depRow)),
     ));
-    if (m.backups.length === 0) backupHost.append(h("div", { class: "empty" }, "Keine Backups vorhanden"));
+    if (m.backups.length === 0) backupHost.append(h("div", { class: "empty" }, bridge.caps.install ? "Keine Backups vorhanden" : "Noch keine Backups. NIGHTLINK hat nichts verändert."));
     for (const b of m.backups) {
       backupHost.append(h("div", { class: "list-row" },
         icon("restore"),
@@ -100,8 +105,10 @@ export function renderMods(): HTMLElement {
         button("", { variant: "ghost sm", icon: "trash", tip: "Backup löschen", disabled: busy, onClick: async () => { await bridge.deleteBackup(b.id); await refreshMods(); paint(); } }),
       ));
     }
-    primary.disabled = busy || sum.action === 0;
-    primary.lastChild!.textContent = busy ? "Läuft …" : sum.action ? `Alles installieren (${sum.action})` : "Alles aktuell";
+    primary.disabled = busy || sum.action === 0 || !bridge.caps.install;
+    primary.lastChild!.textContent = !bridge.caps.install ? "Installieren: ab v0.2" : busy ? "Läuft …" : sum.action ? `Alles installieren (${sum.action})` : "Alles aktuell";
+    repairAll.disabled = busy || !bridge.caps.install;
+    uninstall.disabled = busy || !bridge.caps.install;
   };
 
   const primary = button("Alles installieren", { variant: "primary", icon: "download", onClick: () => runInstall(actionable(), "Installation") });
@@ -116,9 +123,13 @@ export function renderMods(): HTMLElement {
     toast("Deinstalliert", "Originalzustand des Spielordners wiederhergestellt.", "warn");
   }, { icon: "trash" });
 
+  const previewNote = bridge.caps.install ? null : h("div", { class: "c-12" }, h("div", { class: "note warn" },
+    h("b", null, "Vorschau v0.1"),
+    h("span", null, "Hier siehst du den echten Stand deiner Installation. NIGHTLINK verändert in dieser Version noch nichts am Spielordner. Automatisches Installieren, Backup und Deinstallieren kommen mit v0.2. Bis dahin führen die Buttons „Release-Seite“ zu den offiziellen Downloads.")));
   const el = h("div", { class: "screen" },
     screenHead("02", "MOD-STATUS", "Abhängigkeiten", "NIGHTLINK lädt die passenden Versionen direkt aus den offiziellen GitHub-Releases. Vor jeder Änderung entsteht ein Backup, „Deinstallieren“ stellt den Originalzustand wieder her."),
     h("div", { class: "grid stagger" },
+      previewNote,
       h("div", { class: "c-12" },
         h("section", { class: "panel mods-summary", "data-augmented-ui": "tl-clip br-clip border" },
           h("div", { class: "gauge" }, gaugeText, gaugeSub),
@@ -130,6 +141,7 @@ export function renderMods(): HTMLElement {
       h("div", { class: "c-7" }, panel("Installationsprotokoll", "LIVE", [consoleEl])),
       h("div", { class: "c-5 stack" },
         panel("Backups", "RESTORE POINTS", [backupHost, h("div", { class: "row", style: "margin-top:12px" }, button("Backup-Ordner öffnen", { variant: "ghost sm", icon: "folder", onClick: () => bridge.openFolder("backups") }))]),
+        state.mods?.cetOverlayKey && bridge.mode === "host" ? h("div", { class: "note" }, h("b", null, "CET-Taste"), h("span", null, `Aktuelle CET-Overlay-Taste: ${state.mods.cetOverlayKey}`)) : null,
         h("div", { class: "note acc" }, h("b", null, "Tasten"), h("span", null, "Das NIGHTLINK-Menü liegt auf EINFG (Insert). Die CET-Overlay-Taste wird dafür auf POS1 (Home) gesetzt, aber nur, wenn sie noch nicht belegt war oder auf Insert lag.")),
       ),
     ),

@@ -73,6 +73,12 @@ export function renderStart(): HTMLElement {
         !c.ok && c.go ? button("Öffnen", { variant: "ghost sm", onClick: () => navigate(c.go) }) : null,
       ));
     }
+    if (!bridge.caps.launch) {
+      jack.disabled = true; jack.classList.add("disabled"); solo.disabled = true;
+      hint.textContent = "Vorschau v0.1: Spielstart mit NIGHTLINK kommt mit v0.2. „Demo ansehen“ zeigt den geplanten Ablauf.";
+      if (!demoBtn.isConnected) hint.after(demoBtn);
+      return;
+    }
     const blocked = r.some((c) => c.block && !c.ok);
     const canMp = !blocked && state.steamOnline && !!state.lobby;
     jack.disabled = !canMp;
@@ -84,6 +90,7 @@ export function renderStart(): HTMLElement {
       : `Bereit. ${state.lobby.players.filter((p) => p.state === "connected").length} Spieler in der Lobby.`;
   };
   const hint = h("div", { class: "jack-hint mono" });
+  const demoBtn = h("div", { class: "row", style: "margin-top:10px" }, button("Demo ansehen", { variant: "cyan", icon: "bolt", onClick: () => window.dispatchEvent(new Event("nl:demo")) }));
 
   const run = async (withLobby: boolean) => {
     if (running) return;

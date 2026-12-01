@@ -6,8 +6,8 @@
 | Phase | Inhalt | Status |
 |---|---|---|
 | 0 | Analyse & Plan | ✅ fertig, freigegeben |
-| 1 | Launcher-HTML-Prototyp | ✅ fertig, **wartet auf dein Design-Feedback** |
-| 2 | Launcher fertig (.exe) | ⏳ |
+| 1 | Launcher-HTML-Prototyp | ✅ fertig (Design-Feedback offen) |
+| 2 | Launcher fertig (.exe) | 🔄 **v0.1.0-preview veröffentlicht** (Erkennung echt, Installieren/Start folgen) |
 | 3 | Mod-Menü Singleplayer | ⏳ |
 | 4 | netbridge + Lobby | ⏳ |
 | 5 | Free-Roam-Sync | ⏳ |
@@ -21,6 +21,21 @@
 - ✅ Funktionskatalog mit Machbarkeit (67 Funktionen) → `docs/MENU_FEATURES.md`
 - ✅ Protokoll-Entwurf → `shared/PROTOCOL.md`
 - ✅ Abhängigkeits-Manifest (Entwurf) → `installer/dependencies.json`
+
+## Phase 2 – Stand (Release v0.1.0-preview)
+- ✅ C#-Launcher `launcher/NightlinkLauncher` (.NET 8, WinForms + WebView2), Single-File `NIGHTLINK.exe` (self-contained, win-x64)
+- ✅ Release-Build über GitHub Actions (`.github/workflows/release.yml`, Windows-Runner) bei Tag `v*`
+- 🧪 **Echt, aber noch nicht auf Windows getestet:**
+  - Systemcheck
+  - Spielerkennung: Steam (libraryfolders.vdf + appmanifest), GOG (Registry), Epic (Manifeste), Xbox (XboxGames + .GamingRoot), Heroic, Cache
+  - PC-Suche auf allen Laufwerken (eigener Thread, niedrige I/O-Priorität, Junctions/Systemordner übersprungen)
+  - Pfad-Validierung inkl. Drag & Drop mit echtem Pfad
+  - Patch-Erkennung über Exe-Dateiversion
+  - Mod-Status über Dateiversionen
+  - Logs + ZIP-Export
+- ✅ Oberfläche erkennt die Exe (HostBridge) und zeigt nicht verfügbare Teile ehrlich an; Demo-Modus über „◆“
+- ⏳ v0.2: Installieren/Aktualisieren/Reparieren aus GitHub-Releases, Backup/Restore/Deinstallieren, Spielstart, CET-Overlay-Taste setzen, Manifest-Update aus dem Repo
+- Daten/Logs: `%LOCALAPPDATA%\NIGHTLINK\` (logs, webview, ui, installs.json)
 
 ## Phase 1 – Ergebnisse
 - ✅ Klickbarer Prototyp aller Screens: `launcher/ui/dist/index.html` (eine Datei, offline)
@@ -52,5 +67,7 @@
 - Asset-Dateinamen der Framework-Releases (`installer/dependencies.json`)
 - Ob Steam zwei Apps gleichzeitig (Spiel 1091500 + netbridge 480) problemlos zulässt (Phase 4, erster Test)
 
-## Bekannte Bugs
-- keine (noch kein Code)
+## Bekannte Bugs / offene Punkte
+- Exe unsigniert → Windows SmartScreen-Warnung beim ersten Start
+- Linux-Testbuild meldet MSB3277 (WPF-Referenz von WebView2), betrifft nur den Entwicklungs-Container, nicht den Windows-Build
+- Mod-Versionen werden aus Datei-Versionsinfos gelesen. Liefert ein Projekt dort andere Nummern als im Release-Tag, zeigt NIGHTLINK „INSTALLIERT ?“ oder eine falsche Version → bitte melden

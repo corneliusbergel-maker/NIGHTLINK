@@ -35,6 +35,15 @@ export function renderLobby(): HTMLElement {
 
 // ------------------------------------------------------------------ Setup (keine Lobby)
 function setupView(): HTMLElement {
+  if (!bridge.caps.lobby) {
+    return h("div", { class: "grid stagger" }, h("div", { class: "c-12" },
+      panel("Multiplayer kommt später", "VORSCHAU v0.1", [
+        h("div", { class: "note warn" }, h("b", null, "Noch nicht verfügbar"), h("span", null, "Lobby, Einladungen und die Verbindung über Steam (netbridge) entstehen in Phase 4, die Synchronisation im Spiel in Phase 5. Diese Vorschau kümmert sich um Spielerkennung und Mod-Status.")),
+        h("div", { class: "row", style: "margin-top:16px" },
+          button("Demo ansehen", { variant: "cyan", icon: "bolt", onClick: () => window.dispatchEvent(new Event("nl:demo")) }),
+          h("span", { class: "mono mute", style: "font-size:11.5px" }, "Zeigt den geplanten Ablauf mit erfundenen Daten. Zurück über „◆“ oben rechts → „Echt – dein PC“.")),
+      ], { cls: "cyan" })));
+  }
   if (!state.steamOnline) {
     return h("div", { class: "grid stagger" }, h("div", { class: "c-12" },
       panel("Steam nicht verbunden", "NETBRIDGE OFFLINE", [

@@ -51,7 +51,7 @@ export function holdButton(label: string, onConfirm: () => void, o: { icon?: str
   const fill = h("span", { class: "fill" });
   const b = button([fill, label], { variant: `danger hold no-click-sound ${o.variant ?? ""}`, icon: o.icon, tip: "1 Sekunde gedrückt halten" });
   let t: number | undefined;
-  const start = () => { b.classList.add("holding"); t = window.setTimeout(() => { b.classList.remove("holding"); onConfirm(); }, 1000); };
+  const start = () => { if (b.disabled) return; b.classList.add("holding"); t = window.setTimeout(() => { b.classList.remove("holding"); onConfirm(); }, 1000); };
   const stop = () => { b.classList.remove("holding"); clearTimeout(t); };
   b.addEventListener("pointerdown", start);
   ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => b.addEventListener(ev, stop));

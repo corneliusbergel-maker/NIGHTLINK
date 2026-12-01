@@ -88,7 +88,8 @@ NIGHTLINK ist ein Koop-Multiplayer-Mod und damit klar ein Konkurrenzprodukt. Ich
 - `dotnet publish -r win-x64 -p:PublishSingleFile=true --self-contained` ergibt eine einzelne `NIGHTLINK.exe`.
 - WebView2-Runtime ist auf Windows 10/11 vorinstalliert. Falls sie fehlt, erscheint eine Meldung mit Link zum Evergreen-Installer.
 - Brücke JS ↔ C# über `chrome.webview.postMessage` mit typisierten JSON-Nachrichten. Kein `AddHostObjectToScript`, damit die Angriffsfläche klein bleibt.
-- Logs: `NIGHTLINK/logs/launcher-YYYYMMDD.log` (Serilog, Rolling), Export als ZIP.
+- Logs: `%LOCALAPPDATA%\NIGHTLINK\logs\launcher-YYYYMMDD.log` (eigener schlanker Logger statt Serilog: keine Abhängigkeit, threadsicher), Export als ZIP auf den Desktop. Weil die Exe portabel ist, liegt der Ordner unter LocalAppData statt neben der Exe.
+- Release: GitHub Actions baut bei Tag `v*` auf `windows-latest` und hängt `NIGHTLINK.exe` + SHA256 an das Release (`.github/workflows/release.yml`).
 - UI-Sounds: WebView2 wird mit `AdditionalBrowserArguments = "--autoplay-policy=no-user-gesture-required"` gestartet, damit der Start-Sound beim Öffnen ohne vorherigen Klick spielt.
 
 ### 3.1a Spielsuche auf dem ganzen PC (Nutzerwunsch vom 2026-12-01, erweitert Master-Prompt §4)

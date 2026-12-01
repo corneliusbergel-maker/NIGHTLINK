@@ -120,7 +120,7 @@ export function renderGame(): HTMLElement {
     const f = e.dataTransfer?.files?.[0];
     if (!f) return;
     try {
-      adoptInstall(await bridge.validateDropped(f.name, ""), "Drag & Drop");
+      adoptInstall(await bridge.validateDropped(f), "Drag & Drop");
     } catch (err) {
       burst(drop);
       toast("Ungültige Datei", (err as Error).message + ". Bitte die Exe aus bin\\x64 verwenden.", "err");

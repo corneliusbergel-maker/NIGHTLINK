@@ -4,6 +4,8 @@ import { h, clear, hex, timeStr } from "./dom";
 import { state, update, subscribe, setBridge, bridge, modsSummary } from "./state";
 import { registerScreen, navigate, onNavigate, allScreens } from "./router";
 import { MockBridge, SCENARIOS, type Scenario } from "./mock";
+import { HostBridge, hostWebView } from "./hostbridge";
+import type { Bridge } from "./bridge";
 import { LOGO_SVG, barcode } from "./ui";
 import { applySettings } from "./main-settings";
 import { bindGlobalSounds, measureSfx, ALL_SFX } from "./sound";
@@ -23,8 +25,19 @@ registerScreen({ id: "lobby", idx: "03", title: "Lobby", sub: "Crew & Freunde", 
 registerScreen({ id: "start", idx: "04", title: "Jack In", sub: "Spiel starten", render: renderStart, cta: true });
 registerScreen({ id: "settings", idx: "05", title: "System", sub: "Einstellungen & Logs", render: renderSettings });
 
-let mock: MockBridge;
+let mock: MockBridge | null = null;
+let host: HostBridge | null = null;
 const SCENARIO_KEY = "nightlink.proto.scenario";
+const MODE_KEY = "nightlink.mode";      // in der Exe: "real" (Standard) oder "demo"
+const webview = hostWebView();
+
+/** Modus wählen: Exe → echte Daten (außer Demo gewählt), Browser → immer Demo/Prototyp. */
+function readMode(): "real" | Scenario {
+  if (webview) {
+    try { if (localStorage.getItem(MODE_KEY) !== "demo") return "real"; } catch { return "real"; }
+  }
+  return readScenario();
+}
 
 function readScenario(): Scenario {
   const fromUrl = new URLSearchParams(location.search).get("scenario") as Scenario | null;
@@ -43,7 +56,8 @@ function buildShell() {
 
   const titlebar = h("header", { class: "titlebar" },
     h("div", { class: "brand" }, h("span", { html: LOGO_SVG, style: "display:contents" }), h("span", { class: "brand-name" }, "NIGHTLINK")),
-    h("span", { class: "sys-label" }, h("b", null, "SYS://"), "LAUNCHER  ·  v0.1.0  ·  BUILD PROTO-", hex(4)),
+    h("span", { class: "sys-label" }, h("b", null, "SYS://"), `LAUNCHER  ·  v${host?.version ?? "0.1.0"}  ·  `,
+      bridge.mode === "host" ? "VORSCHAU" : webview ? "DEMO-MODUS" : `BUILD PROTO-${hex(4)}`),
     h("span", { class: "spacer" }),
     h("div", { class: "data-strip" }, ...[6, 10, 4, 12, 8, 14, 5, 9].map((x) => h("i", { style: `height:${x}px` }))),
     h("span", { class: "sys-label" }, "0xA1-NODE"),
@@ -92,6 +106,13 @@ function buildShell() {
     h("span", { class: "seg mute" }, "NL-PROTO 1"),
     h("span", { class: "seg clock", id: "sb-clock" }, timeStr()),
   );
+  // Fenster ziehen: native app-region (neue WebView2) oder Fallback über den Host
+  if (webview && host && !host.nativeDrag) {
+    titlebar.addEventListener("mousedown", (e) => {
+      if (e.button === 0 && !(e.target as HTMLElement).closest("button")) host!.window("drag");
+    });
+  }
+  if (webview) titlebar.addEventListener("dblclick", (e) => { if (!(e.target as HTMLElement).closest("button")) bridge.window("max"); });
   app.append(titlebar, nav, view, statusbar);
   setInterval(() => { const c = document.getElementById("sb-clock"); if (c) c.textContent = timeStr(); }, 1000);
 }
@@ -131,50 +152,76 @@ function paintChrome() {
 }
 
 // ------------------------------------------------------------------ Prototyp-Szenarien
-function buildDevPanel(active: Scenario) {
-  const host = document.getElementById("devpanel")!;
-  clear(host);
+function buildDevPanel(active: "real" | Scenario) {
+  const panelHost = document.getElementById("devpanel")!;
+  clear(panelHost);
+  const pick = (mode: "real" | Scenario) => {
+    try {
+      if (mode === "real") localStorage.setItem(MODE_KEY, "real");
+      else { localStorage.setItem(SCENARIO_KEY, mode); if (webview) localStorage.setItem(MODE_KEY, "demo"); }
+    } catch { /* ignorieren */ }
+    void start(mode);
+  };
+  const realOpt = webview ? h("button", { type: "button", class: `dev-opt real ${active === "real" ? "on" : ""}` },
+    h("b", null, "Echt – dein PC"), h("span", null, "Echte Spielerkennung, PC-Suche, Mod-Status und Logs")) : null;
+  realOpt?.addEventListener("click", () => pick("real"));
   const list = h("div", { class: "dev-list hidden" },
-    h("div", { class: "dev-title mono" }, "PROTOTYP · SZENARIO WÄHLEN"),
+    realOpt,
+    h("div", { class: "dev-title mono", style: realOpt ? "margin-top:10px" : "" }, webview ? "DEMO · ABLÄUFE ANSEHEN (SIMULIERT)" : "PROTOTYP · SZENARIO WÄHLEN"),
     ...SCENARIOS.map((s) => {
       const b = h("button", { type: "button", class: `dev-opt ${s.id === active ? "on" : ""}` }, h("b", null, s.label), h("span", null, s.desc));
-      b.addEventListener("click", () => {
-        try { localStorage.setItem(SCENARIO_KEY, s.id); } catch { /* ignorieren */ }
-        start(s.id);
-      });
+      b.addEventListener("click", () => pick(s.id));
       return b;
     }),
-    h("div", { class: "dev-foot mono" }, "Nur im Prototyp sichtbar. Alle Daten sind simuliert."),
+    h("div", { class: "dev-foot mono" }, webview ? "Demo-Daten sind erfunden. „Echt“ zeigt deinen PC." : "Nur im Prototyp sichtbar. Alle Daten sind simuliert."),
   );
-  const tog = h("button", { type: "button", class: "dev-toggle mono", "data-sfx": "tick" }, "◆ PROTOTYP: ", SCENARIOS.find((s) => s.id === active)!.label.toUpperCase());
+  const label = active === "real" ? "VORSCHAU v0.1 · ECHT" : `${webview ? "DEMO" : "PROTOTYP"}: ${SCENARIOS.find((s) => s.id === active)!.label.toUpperCase()}`;
+  const tog = h("button", { type: "button", class: `dev-toggle mono ${active === "real" ? "real" : ""}`, "data-sfx": "tick" }, "◆ ", label);
   tog.addEventListener("click", () => list.classList.toggle("hidden"));
-  host.append(list, tog);
+  panelHost.append(list, tog);
 }
+
+/** Wechsel in den Demo-Modus (z. B. aus „Lobby: kommt später → Demo ansehen“). */
+window.addEventListener("nl:demo", () => {
+  try { localStorage.setItem(MODE_KEY, "demo"); } catch { /* ignorieren */ }
+  void start("standard");
+});
 
 // ------------------------------------------------------------------ Start
 let unsubChrome: (() => void) | null = null;
 
-function start(scenario: Scenario) {
+async function start(mode: "real" | Scenario) {
   resetScan();
   closePathDialog();
   mock?.dispose();
-  mock = new MockBridge(scenario);
-  setBridge(mock);
-  update({ steamOnline: mock.steamUser().online, installs: [], selectedInstall: null, mods: null, lobby: null, netbridge: "off", inGame: false, scan: null });
-  mock.onLobby((e) => {
+  mock = null;
+  let b: Bridge;
+  if (mode === "real" && webview) {
+    if (!host) {
+      host = new HostBridge(webview);
+      try { await host.init(); } catch (e) { console.error(e); }
+    }
+    b = host;
+  } else {
+    mock = new MockBridge(mode === "real" ? "standard" : mode);
+    b = mock;
+  }
+  setBridge(b);
+  update({ steamOnline: b.steamUser().online, installs: [], selectedInstall: null, mods: null, lobby: null, netbridge: "off", inGame: false, scan: null });
+  b.onLobby((e) => {
     if (e.type === "update") update({ lobby: e.lobby });
     else if (e.type === "rejected") toast(`Beitritt abgelehnt: ${e.name}`, e.reason, "err", 8000);
     else if (e.type === "closed") { update({ lobby: null, netbridge: "off" }); toast("Lobby geschlossen", e.reason, "warn"); }
   });
   buildShell();
-  buildDevPanel(scenario);
+  buildDevPanel(mode);
   unsubChrome?.();
   unsubChrome = subscribe(paintChrome);
   paintChrome();
 
   // Stufe 1: bekannte Launcher (schnell). Stufe 2: automatische PC-Suche auf allen Laufwerken (Hintergrund).
   // Stufe 3: Findet sich nichts Nutzbares, fragt scan.ts nach dem Pfad.
-  void mock.detectInstalls().then(async ({ installs }) => {
+  void b.detectInstalls().then(async ({ installs }) => {
     update({ installs, selectedInstall: installs.find((i) => i.supported) ?? installs[0] ?? null });
     await refreshMods();
     if (state.settings.autoScan) startScan();
@@ -214,4 +261,4 @@ applySettings();
 bindGlobalSounds(document.body);
 window.addEventListener("resize", fit);
 fit();
-start(readScenario());
+void start(readMode());

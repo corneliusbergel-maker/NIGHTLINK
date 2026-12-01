@@ -276,3 +276,7 @@
 .path-input { font-size: 15px; }
 .lh-toggle { border: 0; background: transparent; padding: 4px 8px; margin: -4px -8px; cursor: pointer; text-align: left; color: inherit; transition: background var(--t-hover); }
 .lh-toggle:hover { background: rgba(255, 255, 255, .05); }
+.dev-opt.real b { color: var(--nl-ok); }
+.dev-opt.real.on { border-left-color: var(--nl-ok); background: rgba(30, 242, 160, .08); }
+.dev-toggle.real { border-color: var(--nl-ok); color: var(--nl-ok); }
+.dev-toggle.real:hover { background: rgba(30, 242, 160, .1); }

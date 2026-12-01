@@ -2,7 +2,12 @@
 
 **Koop-Multiplayer + Mod-Menü + Launcher für Cyberpunk 2077 (PC)** – inoffizielles Fan-Projekt.
 
-> ⚠️ **Status: Phase 0 (Planung).** Es gibt noch nichts zu installieren. Fortschritt: [`docs/STATUS.md`](docs/STATUS.md)
+> ⚠️ **Status: Vorschau v0.1.0.** Der Launcher erkennt dein Spiel und den Mod-Stand. Mods installieren, Multiplayer und Mod-Menü folgen. Fortschritt: [`docs/STATUS.md`](docs/STATUS.md)
+
+## Download
+**[Neueste Version auf der Releases-Seite](https://github.com/corneliusbergel-maker/NIGHTLINK/releases)**: `NIGHTLINK.exe` herunterladen und starten. Es ist keine Installation nötig, auch kein .NET.
+
+Die Exe ist noch nicht signiert. Windows zeigt deshalb beim ersten Start evtl. „Der Computer wurde durch Windows geschützt“: auf **„Weitere Informationen“** und dann auf **„Trotzdem ausführen“** klicken. Daten und Logs liegen unter `%LOCALAPPDATA%\NIGHTLINK\`.
 
 ## Bestandteile
 | Teil | Was es tut |

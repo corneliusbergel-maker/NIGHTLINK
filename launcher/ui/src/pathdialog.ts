@@ -73,7 +73,7 @@ export function openPathDialog(reason: string) {
     e.preventDefault(); dialog.classList.remove("over");
     const f = e.dataTransfer?.files?.[0];
     if (!f) return;
-    try { const inst = await bridge.validateDropped(f.name, ""); adoptInstall(inst, "Drag & Drop"); if (inst.supported) close(); }
+    try { const inst = await bridge.validateDropped(f); adoptInstall(inst, "Drag & Drop"); if (inst.supported) close(); }
     catch (er) { showErr((er as Error).message); }
   });
   host.append(h("div", { class: "modal-back", onclick: close }), dialog);
