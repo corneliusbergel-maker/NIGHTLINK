@@ -2,6 +2,8 @@
 
 > Wird nach jeder Phase aktualisiert. Legende: ✅ fertig · 🧪 fertig, ungetestet · 🔄 in Arbeit · ⏳ offen · ⛔ blockiert
 
+> Übergabe an eine lokale Claude-Code-Session auf dem Windows-PC: `docs/HANDOFF_PROMPT.md`
+
 ## Phasen
 | Phase | Inhalt | Status |
 |---|---|---|

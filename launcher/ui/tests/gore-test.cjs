@@ -1,0 +1,28 @@
+const { chromium } = require('playwright');
+const out = process.argv[2], file = process.argv[3];
+(async () => {
+  const b = await chromium.launch();
+  const p = await b.newPage({ viewport: { width: 1440, height: 860 }, deviceScaleFactor: 1 });
+  const errs = [];
+  p.on('pageerror', e => errs.push('PAGEERROR ' + e.message));
+  p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  await p.goto('file://' + file + '?scenario=ready');
+  await p.waitForSelector('.boot-verdict', { timeout: 20000 });
+  await p.waitForTimeout(2200);
+  await p.click('.nav-item[data-screen=lobby]'); await p.waitForTimeout(900);
+  await p.click('button.toggle:has-text("Ultra-Gore")');
+  await p.screenshot({ path: out + '/g1-create.png' });
+  await p.click('button:has-text("Lobby erstellen") >> nth=-1'); await p.waitForTimeout(1400);
+  console.log('header gore:', (await p.locator('.lh-toggle', { hasText: 'ULTRA-GORE' }).innerText()).replace(/\n/g, ' '));
+  await p.locator('.lh-toggle', { hasText: 'ULTRA-GORE' }).click(); await p.waitForTimeout(400);
+  console.log('after toggle:', (await p.locator('.lh-toggle', { hasText: 'ULTRA-GORE' }).innerText()).replace(/\n/g, ' '));
+  await p.locator('.lh-toggle', { hasText: 'ULTRA-GORE' }).click(); await p.waitForTimeout(400);
+  await p.screenshot({ path: out + '/g2-lobby.png' });
+  await p.click('button:has-text("Lobby verlassen")'); await p.waitForTimeout(600);
+  await p.fill('.screen input[placeholder="NL-XXXX-XXXX"]', 'NL-7F3K-Q9ZD');
+  await p.click('.screen button:has-text("Beitreten") >> nth=0'); await p.waitForTimeout(1800);
+  await p.screenshot({ path: out + '/g3-client.png' });
+  const last = (await p.locator('.console .ln').allInnerTexts().catch(() => [])).slice(-1);
+  console.log(errs.length ? errs.join('\n') : 'NO ERRORS', last);
+  await b.close();
+})().catch(e => { console.error('FAIL', e); process.exit(1); });
