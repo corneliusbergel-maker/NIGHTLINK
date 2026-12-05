@@ -175,7 +175,7 @@ function buildDevPanel(active: "real" | Scenario) {
     }),
     h("div", { class: "dev-foot mono" }, webview ? "Demo-Daten sind erfunden. „Echt“ zeigt deinen PC." : "Nur im Prototyp sichtbar. Alle Daten sind simuliert."),
   );
-  const label = active === "real" ? "VORSCHAU v0.1 · ECHT" : `${webview ? "DEMO" : "PROTOTYP"}: ${SCENARIOS.find((s) => s.id === active)!.label.toUpperCase()}`;
+  const label = active === "real" ? `VORSCHAU v${host?.version.replace(/-preview$/, "") ?? "?"} · ECHT` : `${webview ? "DEMO" : "PROTOTYP"}: ${SCENARIOS.find((s) => s.id === active)!.label.toUpperCase()}`;
   const tog = h("button", { type: "button", class: `dev-toggle mono ${active === "real" ? "real" : ""}`, "data-sfx": "tick" }, "◆ ", label);
   tog.addEventListener("click", () => list.classList.toggle("hidden"));
   panelHost.append(list, tog);

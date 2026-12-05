@@ -2,6 +2,8 @@
 
 > So benutzen: Repository auf dem PC öffnen, Claude Code im Repo-Ordner starten und alles unterhalb der Linie als erste Nachricht einfügen.
 > Stand: 2026-12-04 · Branch `claude/exciting-goldberg-q85kpt` · letzte Version: v0.1.0-preview (gebaut, noch nicht veröffentlicht)
+>
+> **Nachtrag 2026-12-05 (lokale Session):** Schritt 0 erledigt (Git, Node 24, .NET 8.0.415, gh angemeldet; MSVC/CMake für Phase 4 noch nicht geprüft). Schritt 1 übersprungen: Statt v0.1 direkt v0.2.0-preview veröffentlichen (`docs/releases/v0.2.0-preview.md`). Schritt 3 (v0.2) ist umgesetzt und getestet, Details in `docs/STATUS.md`. Von §3 sind geprüft: Exe startet, Erkennung + Exe-Version, PC-Suche, Dateiversionen, Asset-Namen. Offen sind CET-`bindings.json` am echten Spiel, Profil 2.31 gegen Release-Notizen und Steam mit zwei Apps (Phase 4). Weiter mit Schritt 2 (Test durch den Nutzer an einer Steam-/GOG-/Epic-Installation), dann Schritt 4.
 
 ---
 

@@ -178,5 +178,5 @@ export class HostBridge implements Bridge {
   async joinLobby(_c: string): Promise<Lobby> { this.na("Multiplayer"); }
   async leaveLobby(): Promise<void> { /* nichts zu tun */ }
   async updateLobby(_p: Partial<LobbyOptions>): Promise<void> { this.na("Multiplayer"); }
-  onLobby(_cb: (e: LobbyEvent) => void) { /* keine Lobby-Ereignisse in v0.1.0 */ }
+  onLobby(_cb: (e: LobbyEvent) => void) { /* keine Lobby-Ereignisse bis Phase 4 */ }
 }

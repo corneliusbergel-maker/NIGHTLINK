@@ -77,7 +77,7 @@ export function renderStart(): HTMLElement {
     }
     if (!bridge.caps.launch) {
       jack.disabled = true; jack.classList.add("disabled"); solo.disabled = true;
-      hint.textContent = "Vorschau v0.1: Spielstart mit NIGHTLINK kommt mit v0.2. „Demo ansehen“ zeigt den geplanten Ablauf.";
+      hint.textContent = "Spielstart ist in dieser Ansicht nicht verfügbar. „Demo ansehen“ zeigt den geplanten Ablauf.";
       if (!demoBtn.isConnected) hint.after(demoBtn);
       return;
     }

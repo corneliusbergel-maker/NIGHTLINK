@@ -35,6 +35,8 @@
 - ✅ Solo-Start (`GameLauncher.cs`): Steam `steam://rungameid/1091500`, sonst Exe direkt mit Startoptionen; wartet auf den Prozess, meldet das Spielende
 - ✅ Manifest-Update aus dem Repo (höchste `revision` gewinnt: eingebettet / Cache / GitHub), Format- und Plausibilitätsprüfung
 - ✅ Tests (Windows, lokal): 24 Prüfungen gegen einen Test-Spielordner (Installieren, Defekt + Reparieren, CET-Taste, Deinstallieren = exakt Originalzustand, Restore, Profil 2.31 mit echtem Download, kaputter Cache) + Spielstart mit einer Attrappe (Version 3.0.88.46235): blockiert ohne Mods, unsichere Startoptionen, Doppelstart, Installieren bei laufendem Spiel; Spielende erkannt
+- ✅ UI-Tests (`launcher/ui/tests`, Playwright) alle `NO ERRORS`; `host-test.cjs` deckt jetzt auch Installieren, Backup wiederherstellen, Deinstallieren, Solo-Start und Spielende über die RPC-Ereignisse ab
+- ✅ Auf diesem PC geprüft (Handoff §3): Exe startet, Erkennung inkl. Exe-Version 3.0.88.46235 und Phantom Liberty (beide Merkmale `archive\pc\ep1` und `r6\cache\tweakdb_ep1.bin` vorhanden), PC-Suche C:+D: 182.625 Ordner in 68 s, 1 Fund, Dateiversionen der DLLs = Release-Tags (außer redscript `scc.exe`: ohne Versionsinfo → Installationsprotokoll)
 - ℹ️ Entwicklung: `NIGHTLINK_HOME` lenkt den Datenordner um (Tests ohne echte Nutzerdaten)
 - 🧪 Nicht am echten Spiel geprüft: Start über Steam/Epic, ob CET die gesetzte Overlay-Taste ohne Nachfrage übernimmt, Schreibrechte unter „Programme“
 - ⏳ offen: Release v0.2.0 auf GitHub (durch den Nutzer), Framework-Versionen fürs 2.31-Profil gegen die Release-Notizen prüfen, Profile für 2.3 und älter

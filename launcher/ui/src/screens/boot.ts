@@ -24,7 +24,7 @@ export async function runBoot(onDone: () => void): Promise<void> {
 
   root.append(
     h("div", { class: "boot-corner tl mono" }, `SYS://BOOT  ·  NODE 0x${hex(4)}  ·  NL-PROTO 1`),
-    h("div", { class: "boot-corner tr mono" }, "LAUNCHER v0.1.0 // PROTOTYP"),
+    h("div", { class: "boot-corner tr mono" }, bridge.mode === "host" ? `LAUNCHER v${(bridge as { version?: string }).version ?? "?"}` : "LAUNCHER // PROTOTYP"),
     h("div", { class: "boot-center" },
       logo, sub,
       h("div", { class: "boot-panel" }, list,

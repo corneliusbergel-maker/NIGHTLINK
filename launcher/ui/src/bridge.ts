@@ -76,7 +76,7 @@ export type LogLevel = "DEBUG" | "INFO" | "WARN" | "ERROR";
 export type LogSource = "LAUNCHER" | "NETBRIDGE" | "CORE" | "CET" | "UI";
 export interface LogLine { ts: string; level: LogLevel; src: LogSource; msg: string; }
 
-/** Was die aktive Bridge wirklich kann. Die Vorschau-Exe (v0.1.0) erkennt echt, installiert/verbindet/startet aber noch nicht. */
+/** Was die aktive Bridge wirklich kann. Die Vorschau-Exe (v0.2.0) erkennt, installiert und startet solo; Lobby/Multiplayer fehlt noch (Phase 4). */
 export interface BridgeCaps { realDetection: boolean; install: boolean; lobby: boolean; launch: boolean; }
 
 export interface Bridge {
