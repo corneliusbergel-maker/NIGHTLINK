@@ -200,6 +200,10 @@ async function start(mode: "real" | Scenario) {
     if (!host) {
       host = new HostBridge(webview);
       try { await host.init(); } catch (e) { console.error(e); }
+      // Manifest-Update im Hintergrund (blockiert den Start nicht)
+      if (state.settings.autoManifest) {
+        void host.refreshManifest().then((r) => { if (r.changed) toast("Manifest aktualisiert", r.info, "info"); }).catch(() => {});
+      }
     }
     b = host;
   } else {

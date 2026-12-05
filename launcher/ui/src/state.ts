@@ -85,6 +85,8 @@ export function setBridge(b: Bridge) { bridge = b; }
 
 export function modsSummary(m: ModState | null): { ok: number; total: number; action: number } {
   if (!m) return { ok: 0, total: 0, action: 0 };
-  const ok = m.deps.filter((d) => d.status === "ok").length;
-  return { ok, total: m.deps.length, action: m.deps.length - ok };
+  // Geplante eigene Komponenten (noch nicht installierbar) zählen weder mit noch als offene Aktion
+  const deps = m.deps.filter((d) => d.status !== "planned");
+  const ok = deps.filter((d) => d.status === "ok").length;
+  return { ok, total: deps.length, action: deps.length - ok };
 }

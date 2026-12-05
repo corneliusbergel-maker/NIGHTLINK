@@ -11,7 +11,7 @@ public static class SystemChecks
     static SystemChecks()
     {
         // Neutraler Client-Name, keine persönlichen Daten
-        Http.DefaultRequestHeaders.UserAgent.ParseAdd("NIGHTLINK-Launcher/0.1.0");
+        Http.DefaultRequestHeaders.UserAgent.ParseAdd("NIGHTLINK-Launcher/" + Program.Version + "");
     }
 
     public static bool SteamRunning()

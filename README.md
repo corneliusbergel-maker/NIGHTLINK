@@ -2,7 +2,7 @@
 
 **Koop-Multiplayer + Mod-Menü + Launcher für Cyberpunk 2077 (PC)** – inoffizielles Fan-Projekt.
 
-> ⚠️ **Status: Vorschau v0.1.0.** Der Launcher erkennt dein Spiel und den Mod-Stand. Mods installieren, Multiplayer und Mod-Menü folgen. Fortschritt: [`docs/STATUS.md`](docs/STATUS.md)
+> ⚠️ **Status: Vorschau v0.2.0.** Der Launcher erkennt dein Spiel, installiert die Mod-Frameworks (mit Backup und Deinstallieren) und startet das Spiel solo. Multiplayer und Mod-Menü folgen. Fortschritt: [`docs/STATUS.md`](docs/STATUS.md)
 
 ## Download
 **[Neueste Version auf der Releases-Seite](https://github.com/corneliusbergel-maker/NIGHTLINK/releases)**: `NIGHTLINK.exe` herunterladen und starten. Es ist keine Installation nötig, auch kein .NET.

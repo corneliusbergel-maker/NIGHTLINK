@@ -212,6 +212,8 @@
 .console .lv-INFO { color: var(--nl-cyan); } .console .lv-WARN { color: var(--nl-warn); } .console .lv-ERROR { color: var(--nl-danger); } .console .lv-DEBUG { color: var(--nl-text-mute); }
 .console .src { color: var(--nl-red); }
 .console .ok { color: var(--nl-ok); }
+.console .err { color: var(--nl-danger); }
+.console .dim { color: var(--nl-text-mute); }
 
 /* ---------- Toasts ---------- */
 #toasts { position: fixed; right: 20px; bottom: 48px; z-index: 50; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }

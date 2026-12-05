@@ -48,7 +48,9 @@ export function renderStart(): HTMLElement {
     h("span", { class: "jack-face" }, h("span", { class: "jack-label" }, jackWord), h("span", { class: "jack-sub mono" }, "NETBRIDGE + SPIEL STARTEN")),
     h("span", { class: "jack-tag mono" }, "NL-01"),
   ) as HTMLButtonElement;
-  const solo = button("Solo starten (nur Mod-Menü)", { variant: "ghost", icon: "power" });
+  // Echte Exe: Solo-Start mit den Mod-Frameworks. Das NIGHTLINK-Menü kommt mit Phase 3, Multiplayer mit Phase 4.
+  const isHost = bridge.mode === "host";
+  const solo = button(isHost ? "Solo starten" : "Solo starten (nur Mod-Menü)", { variant: isHost ? "primary" : "ghost", icon: "power" });
 
   const readiness = () => {
     const inst = state.selectedInstall;
@@ -80,11 +82,12 @@ export function renderStart(): HTMLElement {
       return;
     }
     const blocked = r.some((c) => c.block && !c.ok);
-    const canMp = !blocked && state.steamOnline && !!state.lobby;
+    const canMp = !blocked && state.steamOnline && !!state.lobby && bridge.caps.lobby;
     jack.disabled = !canMp;
     jack.classList.toggle("disabled", !canMp);
     solo.disabled = blocked;
     hint.textContent = blocked ? "Blockiert: Erst Spielinstallation und Abhängigkeiten in Ordnung bringen."
+      : !bridge.caps.lobby ? "Bereit für den Solo-Start mit Mod-Frameworks. Multiplayer (JACK IN) kommt mit Phase 4, das NIGHTLINK-Menü mit Phase 3."
       : !state.steamOnline ? "Steam läuft nicht → nur Solo-Start möglich."
       : !state.lobby ? "Keine Lobby → erstelle oder tritt einer Lobby bei, oder starte Solo."
       : `Bereit. ${state.lobby.players.filter((p) => p.state === "connected").length} Spieler in der Lobby.`;
@@ -116,14 +119,17 @@ export function renderStart(): HTMLElement {
           h("span", { class: "ld mono" }, step.detail),
           st === "run" ? statusChip("busy", "LÄUFT") : st === "ok" ? statusChip("ok", "OK") : statusChip("err", "FEHLER"),
         );
-        const pct = ((i + (st === "run" ? 0.4 : 1)) / 6) * 100;
+        const pct = ((i + (st === "run" ? 0.4 : 1)) / (isHost ? 3 : 6)) * 100;
         bar.set(pct);
         (barMeta.firstChild as HTMLElement).textContent = step.label.toUpperCase();
         (barMeta.lastChild as HTMLElement).textContent = `${Math.round(pct)}%`;
         if (st === "ok") play("tick");
       });
       update({ inGame: true, netbridge: withLobby ? "on" : state.netbridge });
-      toast(withLobby ? "Verbunden" : "Gestartet", withLobby ? "Viel Spaß in Night City. Menü im Spiel: EINFG." : "Mod-Menü im Spiel: EINFG.", "ok");
+      toast(withLobby ? "Verbunden" : "Gestartet",
+        withLobby ? "Viel Spaß in Night City. Menü im Spiel: EINFG."
+          : isHost ? `Das Spiel läuft. CET-Overlay: ${state.mods?.cetOverlayKey === "Home" ? "POS1" : state.mods?.cetOverlayKey ?? "?"}. Das NIGHTLINK-Menü (EINFG) kommt mit Phase 3.`
+          : "Mod-Menü im Spiel: EINFG.", "ok", 8000);
       showOnline(withLobby);
     } catch (e) {
       bar.el.classList.add("danger");
@@ -142,9 +148,10 @@ export function renderStart(): HTMLElement {
     sideHost.append(h("div", { class: "online-card", "data-augmented-ui": "tl-clip br-clip border" },
       h("div", { class: "lbl-sm" }, "STATUS"),
       h("div", { class: "online-big glitch loop", "data-text": mp ? "ONLINE" : "IM SPIEL" }, mp ? "ONLINE" : "IM SPIEL"),
-      h("div", { class: "mono dim" }, mp ? `LOBBY ${state.lobby?.code} · P2P AKTIV` : "SOLO · MOD-MENÜ AKTIV"),
+      h("div", { class: "mono dim" }, mp ? `LOBBY ${state.lobby?.code} · P2P AKTIV` : isHost ? "SOLO · MOD-FRAMEWORKS AKTIV" : "SOLO · MOD-MENÜ AKTIV"),
       h("div", { class: "row", style: "margin-top:16px" },
-        button("Trennen", { variant: "danger sm", icon: "exit", onClick: () => {
+        // Solo in der echten Exe: Das Spiel läuft unabhängig weiter, der Button blendet nur die Anzeige aus
+        isHost && !mp ? null : button("Trennen", { variant: "danger sm", icon: "exit", onClick: () => {
           update({ inGame: false });
           running = false;
           clear(sideHost); clear(stepsHost); bar.set(0); bar.el.classList.remove("danger");
@@ -191,6 +198,16 @@ export function renderStart(): HTMLElement {
 
   paint();
   if (state.inGame) { clear(sideHost); showOnline(!!state.lobby); }
-  onLeave(subscribe(() => paint()));
+  let wasInGame = state.inGame;
+  onLeave(subscribe(() => {
+    // Spiel wurde beendet (Ereignis aus der Exe) → Startbereich zurücksetzen
+    if (wasInGame && !state.inGame && running) {
+      running = false;
+      clear(sideHost); clear(stepsHost); bar.set(0); bar.el.classList.remove("danger");
+      sideHost.append(checksPanel);
+    }
+    wasInGame = state.inGame;
+    paint();
+  }));
   return el;
 }

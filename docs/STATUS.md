@@ -9,7 +9,7 @@
 |---|---|---|
 | 0 | Analyse & Plan | ✅ fertig, freigegeben |
 | 1 | Launcher-HTML-Prototyp | ✅ fertig (Design-Feedback offen) |
-| 2 | Launcher fertig (.exe) | 🔄 **v0.1.0-preview gebaut** (Windows-Build auf GitHub Actions erfolgreich, Release wird vom Nutzer veröffentlicht). Erkennung echt, Installieren/Start folgen |
+| 2 | Launcher fertig (.exe) | 🧪 **v0.2.0-preview gebaut** (lokal auf Windows): Installieren/Backup/Deinstallieren/Solo-Start echt, gegen Testordner geprüft. Test am echten Spiel durch den Nutzer offen |
 | 3 | Mod-Menü Singleplayer | ⏳ |
 | 4 | netbridge + Lobby | ⏳ |
 | 5 | Free-Roam-Sync | ⏳ |
@@ -23,6 +23,21 @@
 - ✅ Funktionskatalog mit Machbarkeit (67 Funktionen) → `docs/MENU_FEATURES.md`
 - ✅ Protokoll-Entwurf → `shared/PROTOCOL.md`
 - ✅ Abhängigkeits-Manifest (Entwurf) → `installer/dependencies.json`
+
+## Phase 2 – Stand v0.2.0-preview (2026-12-05)
+- ✅ **Asset-Namen und ZIP-Inhalte verifiziert** (alle 11 Pakete der Profile 2.5 und 2.31). Korrigiert: RED4ext heißt `red4ext-X.zip` (nicht `red4ext_`), Codeware/ArchiveXL/TweakXL-Muster trafen auch die `-pdb`-Pakete, redscript auch das macOS-Paket. Alle ZIPs sind auf den Spielordner ausgerichtet.
+- ✅ Manifest Revision 3: SHA-256 je Version, `tagPrefix`, `cleanup` (redscript `r6/cache/modded/`, RED4ext `red4ext/logs/`), CET-Erkennung nur noch über die `.asi` (der Ordner allein blieb nach Deinstallation mit eigenen CET-Mods stehen)
+- ✅ `Installer.cs`: Download aus GitHub-Releases (API, nur `github.com/<repo>/releases/download/`), Prüfsumme (Manifest, sonst GitHub-`digest`), Download-Cache `downloads\<sha256>.zip`, Pfadprüfung (nur `bin/x64`, `red4ext`, `r6`, `engine`, `archive/pc/mod`, `mods`), atomares Schreiben
+- ✅ Backup vor jeder Änderung (`backups\<zeit>\files` + `backup.json`), Installationsprotokoll je Spiel (`games\<id>\state.json`), überschriebene fremde Dateien dauerhaft in `games\<id>\originals\`
+- ✅ Deinstallieren = Originalzustand (eigene Dateien weg, Originale zurück, Laufzeit-Caches weg, fremde Dateien wie eigene CET-Mods bleiben). Backup-Wiederherstellen = genau diesen Schritt rückgängig machen
+- ✅ Status „DEFEKT“ (Dateien fehlen), redscript-Version aus dem Protokoll (scc.exe hat keine Dateiversion), eigene Komponente als „geplant“ (blockiert den Start nicht mehr)
+- ✅ CET-Overlay-Taste → Pos1 (nur wenn leer oder Einfg), eigene Belegung bleibt
+- ✅ Solo-Start (`GameLauncher.cs`): Steam `steam://rungameid/1091500`, sonst Exe direkt mit Startoptionen; wartet auf den Prozess, meldet das Spielende
+- ✅ Manifest-Update aus dem Repo (höchste `revision` gewinnt: eingebettet / Cache / GitHub), Format- und Plausibilitätsprüfung
+- ✅ Tests (Windows, lokal): 24 Prüfungen gegen einen Test-Spielordner (Installieren, Defekt + Reparieren, CET-Taste, Deinstallieren = exakt Originalzustand, Restore, Profil 2.31 mit echtem Download, kaputter Cache) + Spielstart mit einer Attrappe (Version 3.0.88.46235): blockiert ohne Mods, unsichere Startoptionen, Doppelstart, Installieren bei laufendem Spiel; Spielende erkannt
+- ℹ️ Entwicklung: `NIGHTLINK_HOME` lenkt den Datenordner um (Tests ohne echte Nutzerdaten)
+- 🧪 Nicht am echten Spiel geprüft: Start über Steam/Epic, ob CET die gesetzte Overlay-Taste ohne Nachfrage übernimmt, Schreibrechte unter „Programme“
+- ⏳ offen: Release v0.2.0 auf GitHub (durch den Nutzer), Framework-Versionen fürs 2.31-Profil gegen die Release-Notizen prüfen, Profile für 2.3 und älter
 
 ## Phase 2 – Stand (v0.1.0-preview)
 - ✅ **Erweiterung (Nutzerwunsch): ältere Spielversionen + Versions-Mix**
@@ -73,10 +88,10 @@
 ## Nicht verifiziert (wird in Phase 2/3 am echten Spiel geprüft)
 - Exe-Build-Nummer nach Hotfix 2.500.200
 - Erkennungsmerkmal für Phantom Liberty (`archive\pc\ep1\` vs. `r6\cache\tweakdb_ep1.bin`)
-- Asset-Dateinamen der Framework-Releases (`installer/dependencies.json`)
+- ~~Asset-Dateinamen der Framework-Releases~~ → am 2026-12-05 geprüft und korrigiert
 - Ob Steam zwei Apps gleichzeitig (Spiel 1091500 + netbridge 480) problemlos zulässt (Phase 4, erster Test)
 
 ## Bekannte Bugs / offene Punkte
 - Exe unsigniert → Windows SmartScreen-Warnung beim ersten Start
 - Linux-Testbuild meldet MSB3277 (WPF-Referenz von WebView2), betrifft nur den Entwicklungs-Container, nicht den Windows-Build
-- Mod-Versionen werden aus Datei-Versionsinfos gelesen. Liefert ein Projekt dort andere Nummern als im Release-Tag, zeigt NIGHTLINK „INSTALLIERT ?“ oder eine falsche Version → bitte melden
+- Mod-Versionen werden aus Datei-Versionsinfos gelesen, sonst aus dem NIGHTLINK-Installationsprotokoll. Bei von Hand installierten Mods ohne Versionsinfo (z. B. redscript) zeigt NIGHTLINK „INSTALLIERT ?“; „Reparieren“ übernimmt sie in das Protokoll

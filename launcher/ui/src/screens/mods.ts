@@ -30,25 +30,39 @@ export function renderMods(): HTMLElement {
   };
   logLine("Installer bereit. Vor jeder Änderung wird automatisch ein Backup angelegt.", "dim");
 
-  const actionable = () => (state.mods?.deps ?? []).filter((d) => d.status !== "ok").map((d) => d.id);
+  // Geplante eigene Komponenten sind (noch) nicht installierbar
+  const installable = () => (state.mods?.deps ?? []).filter((d) => d.status !== "planned");
+  const actionable = () => installable().filter((d) => d.status !== "ok").map((d) => d.id);
 
-  const runInstall = async (ids: string[], verb: string) => {
-    if (busy || ids.length === 0) return;
+  /** Führt eine Aktion am Spielordner aus: sperrt die Buttons, zeigt Fehler im Protokoll und als Meldung. */
+  const guarded = async (title: string, fn: () => Promise<void>, okMsg: string, okKind: "ok" | "warn" = "ok") => {
+    if (busy) return;
     busy = true;
     paint();
-    logLine(`${verb}: ${ids.length} Komponente(n)`, "src");
     try {
+      await fn();
+      toast(title, okMsg, okKind);
+    } catch (e) {
+      const msg = (e as Error).message;
+      logLine(`✗ ${msg}`, "err");
+      toast(`${title} fehlgeschlagen`, msg, "err", 9000);
+    } finally {
+      try { await refreshMods(); } catch { /* Status bleibt wie zuletzt */ }
+      busy = false;
+      paint();
+    }
+  };
+
+  const runInstall = (ids: string[], verb: string) => {
+    if (ids.length === 0) return;
+    return guarded(verb, async () => {
+      logLine(`${verb}: ${ids.length} Komponente(n)`, "src");
       await bridge.installDeps(ids, (id, phase, pct, msg) => {
         const rb = rowBars.get(id);
         if (rb) { rb.bar.set(phase === "download" ? pct * 0.6 : phase === "backup" ? 70 : phase === "extract" ? 85 : phase === "verify" ? 95 : 100); rb.phase.textContent = PHASE_LABEL[phase]; }
         if (msg) logLine(msg, phase === "done" ? "ok" : "");
       });
-      await refreshMods();
-      toast(verb, "Abgeschlossen. Backup wurde angelegt.", "ok");
-    } finally {
-      busy = false;
-      paint();
-    }
+    }, "Abgeschlossen. Backup wurde angelegt.");
   };
 
   const depRow = (d: ModDep) => {
@@ -58,14 +72,17 @@ export function renderMods(): HTMLElement {
     const status =
       d.status === "ok" ? chip("AKTUELL", "ok") :
       d.status === "outdated" ? chip("UPDATE", "warn") :
+      d.status === "planned" ? chip("IN ARBEIT", "info") :
       d.status === "missing" ? chip(d.own ? "IN ARBEIT" : "FEHLT", d.own ? "info" : "err") :
       d.status === "unknown" ? chip("INSTALLIERT ?", "info") : chip("DEFEKT", "err");
     const canInstall = bridge.caps.install;
     const act =
-      // Vorschau-Exe: noch kein automatisches Installieren → Link zur offiziellen Release-Seite
+      d.status === "planned" ? h("span", { class: "mono mute", style: "font-size:11px" }, "KOMMT MIT PHASE 3") :
+      // Ohne Installer (Demo ohne Exe): Link zur offiziellen Release-Seite
       !canInstall ? (d.own ? h("span", { class: "mono mute", style: "font-size:11px" }, "KOMMT MIT PHASE 3") :
         button("Release-Seite", { variant: "ghost sm", icon: "link", tip: `github.com/${d.repo}/releases öffnen`, onClick: () => bridge.openUrl(`https://github.com/${d.repo}/releases`) })) :
       d.status === "ok" ? button("Reparieren", { variant: "ghost sm", icon: "repair", disabled: busy, onClick: () => runInstall([d.id], "Reparieren") }) :
+      d.status === "broken" ? button("Reparieren", { variant: "cyan sm", icon: "repair", disabled: busy, onClick: () => runInstall([d.id], "Reparieren") }) :
       button(d.status === "missing" ? "Installieren" : "Aktualisieren", { variant: "cyan sm", icon: "download", disabled: busy, onClick: () => runInstall([d.id], d.status === "missing" ? "Installieren" : "Aktualisieren") });
     return h("tr", null,
       h("td", null, h("div", { class: "name" }, d.name, d.own ? h("span", { class: "own-tag mono" }, "NIGHTLINK") : null), h("div", { class: "sub" }, `github.com/${d.repo}`)),
@@ -101,8 +118,12 @@ export function renderMods(): HTMLElement {
       backupHost.append(h("div", { class: "list-row" },
         icon("restore"),
         h("div", { class: "grow" }, h("div", { style: "font-weight:700" }, b.created), h("div", { class: "mono mute", style: "font-size:11.5px" }, `${b.label} · ${b.files} Dateien · ${fmtBytes(b.size)}`)),
-        button("Wiederherstellen", { variant: "sm", disabled: busy, onClick: async () => { logLine(`Stelle ${b.id} wieder her …`); await bridge.restoreBackup(b.id); logLine(`${b.id} wiederhergestellt`, "ok"); toast("Backup", "Wiederhergestellt", "ok"); } }),
-        button("", { variant: "ghost sm", icon: "trash", tip: "Backup löschen", disabled: busy, onClick: async () => { await bridge.deleteBackup(b.id); await refreshMods(); paint(); } }),
+        button("Wiederherstellen", { variant: "sm", disabled: busy, tip: "Macht genau diesen Schritt rückgängig", onClick: () => guarded("Backup", async () => {
+          logLine(`Stelle ${b.created} („${b.label}“) wieder her …`, "src");
+          await bridge.restoreBackup(b.id, (l) => logLine(l));
+          logLine(`✓ ${b.created} wiederhergestellt`, "ok");
+        }, "Wiederhergestellt") }),
+        button("", { variant: "ghost sm", icon: "trash", tip: "Backup löschen (dieser Schritt lässt sich danach nicht mehr einzeln rückgängig machen)", disabled: busy, onClick: () => guarded("Backup", () => bridge.deleteBackup(b.id), "Gelöscht") }),
       ));
     }
     primary.disabled = busy || sum.action === 0 || !bridge.caps.install;
@@ -112,20 +133,19 @@ export function renderMods(): HTMLElement {
   };
 
   const primary = button("Alles installieren", { variant: "primary", icon: "download", onClick: () => runInstall(actionable(), "Installation") });
-  const repairAll = button("Alles reparieren", { variant: "", icon: "repair", onClick: () => runInstall((state.mods?.deps ?? []).map((d) => d.id), "Reparatur") });
-  const uninstall = holdButton("Deinstallieren", async () => {
-    if (busy) return;
-    busy = true; paint();
+  const repairAll = button("Alles reparieren", { variant: "", icon: "repair", onClick: () => runInstall(installable().map((d) => d.id), "Reparatur") });
+  const uninstall = holdButton("Deinstallieren", () => guarded("Deinstallieren", async () => {
     logLine("Deinstallation gestartet …", "src");
     await bridge.uninstallAll((l) => logLine(l));
-    await refreshMods();
-    busy = false; paint();
-    toast("Deinstalliert", "Originalzustand des Spielordners wiederhergestellt.", "warn");
-  }, { icon: "trash" });
+  }, "Originalzustand des Spielordners wiederhergestellt.", "warn"), { icon: "trash" });
 
-  const previewNote = bridge.caps.install ? null : h("div", { class: "c-12" }, h("div", { class: "note warn" },
-    h("b", null, "Vorschau v0.1"),
-    h("span", null, "Hier siehst du den echten Stand deiner Installation. NIGHTLINK verändert in dieser Version noch nichts am Spielordner. Automatisches Installieren, Backup und Deinstallieren kommen mit v0.2. Bis dahin führen die Buttons „Release-Seite“ zu den offiziellen Downloads.")));
+  const previewNote = bridge.caps.install
+    ? (bridge.mode === "host" ? h("div", { class: "c-12" }, h("div", { class: "note" },
+        h("b", null, "So arbeitet der Installer"),
+        h("span", null, "Downloads kommen nur aus den offiziellen GitHub-Releases und werden per SHA-256 geprüft. Vorher vorhandene Dateien landen im Backup. „Deinstallieren“ entfernt nur, was NIGHTLINK installiert hat. Eigene Mods und Logs bleiben erhalten. Das Spiel muss dafür geschlossen sein."))) : null)
+    : h("div", { class: "c-12" }, h("div", { class: "note warn" },
+        h("b", null, "Vorschau"),
+        h("span", null, "Hier siehst du den echten Stand deiner Installation. Automatisches Installieren ist hier nicht verfügbar. Die Buttons „Release-Seite“ führen zu den offiziellen Downloads.")));
   const el = h("div", { class: "screen" },
     screenHead("02", "MOD-STATUS", "Abhängigkeiten", "NIGHTLINK lädt die passenden Versionen direkt aus den offiziellen GitHub-Releases. Vor jeder Änderung entsteht ein Backup, „Deinstallieren“ stellt den Originalzustand wieder her."),
     h("div", { class: "grid stagger" },
@@ -133,7 +153,7 @@ export function renderMods(): HTMLElement {
       h("div", { class: "c-12" },
         h("section", { class: "panel mods-summary", "data-augmented-ui": "tl-clip br-clip border" },
           h("div", { class: "gauge" }, gaugeText, gaugeSub),
-          h("div", { class: "sum-bar" }, gauge.el, h("div", { class: "progress-meta" }, h("span", null, "MANIFEST v2 · STAND 2026-12-01"), h("span", null, state.selectedInstall?.profile ? `PROFIL ${state.selectedInstall.profile}${state.selectedInstall.profileStatus === "experimental" ? " (EXPERIMENTELL)" : ""} · ${state.selectedInstall.exeVersion}` : "KEIN PROFIL"))),
+          h("div", { class: "sum-bar" }, gauge.el, h("div", { class: "progress-meta" }, h("span", null, state.mods?.manifestInfo ?? "MANIFEST v2"), h("span", null, state.selectedInstall?.profile ? `PROFIL ${state.selectedInstall.profile}${state.selectedInstall.profileStatus === "experimental" ? " (EXPERIMENTELL)" : ""} · ${state.selectedInstall.exeVersion}` : "KEIN PROFIL"))),
           h("div", { class: "row sum-actions" }, h("div", { class: "btn-wrap" }, primary), repairAll, uninstall),
         ),
       ),

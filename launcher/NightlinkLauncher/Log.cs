@@ -16,8 +16,11 @@ public static class Log
     private static readonly ConcurrentQueue<Line> Ring = new();
     private const int RingMax = 800;
 
-    public static string BaseDir { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NIGHTLINK");
+    /// <summary>Daten-Ordner. Standard %LOCALAPPDATA%\NIGHTLINK; für Entwicklung/Tests per Umgebungsvariable NIGHTLINK_HOME umlenkbar.</summary>
+    public static string BaseDir { get; } =
+        Environment.GetEnvironmentVariable("NIGHTLINK_HOME") is { Length: > 0 } home
+            ? home
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NIGHTLINK");
     public static string LogDir { get; } = Path.Combine(BaseDir, "logs");
 
     /// <summary>Wird von der UI-Bridge gesetzt, um neue Zeilen live anzuzeigen.</summary>

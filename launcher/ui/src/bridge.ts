@@ -34,7 +34,8 @@ export interface ScanDrive { letter: string; label: string; type: DriveType; sta
 export interface ScanOptions { includeRemovable: boolean; includeNetwork: boolean; }
 export interface ScanProgress { drive: string; currentPath: string; scannedDirs: number; found: number; percent: number; drives: ScanDrive[]; }
 
-export type DepStatus = "ok" | "outdated" | "missing" | "broken" | "unknown";
+/** planned = eigene Komponente, noch nicht installierbar (zählt nicht als offene Aktion) */
+export type DepStatus = "ok" | "outdated" | "missing" | "broken" | "unknown" | "planned";
 export interface ModDep {
   id: string; name: string; repo: string; license: string;
   installed: string | null; target: string; status: DepStatus;
@@ -42,7 +43,7 @@ export interface ModDep {
   note?: string | null;
 }
 export interface Backup { id: string; created: string; label: string; files: number; size: number; }
-export interface ModState { deps: ModDep[]; backups: Backup[]; cetOverlayKey: string; }
+export interface ModState { deps: ModDep[]; backups: Backup[]; cetOverlayKey: string; manifestInfo?: string; }
 export type InstallPhase = "download" | "backup" | "extract" | "verify" | "done";
 
 export type FriendStatus = "in-nl" | "online" | "ingame" | "away" | "offline";
@@ -99,7 +100,7 @@ export interface Bridge {
   getMods(install: GameInstall): Promise<ModState>;
   installDeps(ids: string[], onProgress: (id: string, phase: InstallPhase, pct: number, log: string) => void): Promise<void>;
   uninstallAll(onLog: (log: string) => void): Promise<void>;
-  restoreBackup(id: string): Promise<void>;
+  restoreBackup(id: string, onLog?: (log: string) => void): Promise<void>;
   deleteBackup(id: string): Promise<void>;
   getFriends(): Promise<Friend[]>;
   getInvites(): Promise<Invite[]>;

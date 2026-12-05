@@ -65,6 +65,11 @@ public sealed class HostBridge
         {
             Post(new { type = "result", id, ok = false, error = vex.Message });
         }
+        catch (InstallerException iex)
+        {
+            Log.Warn("INSTALLER", $"{method}: {iex.Message}");
+            Post(new { type = "result", id, ok = false, error = iex.Message });
+        }
         catch (OperationCanceledException)
         {
             Post(new { type = "result", id, ok = false, error = "Abgebrochen", cancelled = true });
@@ -171,6 +176,57 @@ public sealed class HostBridge
                 return await Task.Run(() => ModStatus.Read(path, profile));
             }
 
+            case "manifest.refresh":
+            {
+                var changed = await Manifest.RefreshAsync();
+                return new { changed, info = Manifest.Current.Info };
+            }
+
+            case "mods.install":
+            {
+                var path = p["path"]?.GetValue<string>() ?? throw new ArgumentException("path fehlt");
+                var profile = p["profile"]?.GetValue<string>();
+                var ids = (p["ids"] as JsonArray)?.Select(x => x?.GetValue<string>() ?? "").Where(x => x.Length > 0).ToList() ?? new();
+                await Task.Run(() => Installer.InstallAsync(path, profile, ids,
+                    (dep, phase, pct, log) => Emit("install.progress", new { id = dep, phase, pct, log })));
+                return null;
+            }
+
+            case "mods.uninstall":
+            {
+                var path = p["path"]?.GetValue<string>() ?? throw new ArgumentException("path fehlt");
+                await Task.Run(() => Installer.UninstallAsync(path, log => Emit("install.log", new { log })));
+                return null;
+            }
+
+            case "backup.restore":
+            {
+                var bid = p["id"]?.GetValue<string>() ?? throw new ArgumentException("id fehlt");
+                await Task.Run(() => Installer.RestoreAsync(bid, log => Emit("install.log", new { log })));
+                return null;
+            }
+
+            case "backup.delete":
+                Installer.DeleteBackup(p["id"]?.GetValue<string>() ?? throw new ArgumentException("id fehlt"));
+                return null;
+
+            case "game.launch":
+            {
+                if (p["withLobby"]?.GetValue<bool>() == true)
+                    throw new InstallerException("Multiplayer-Start kommt mit Phase 4 (netbridge + Lobby). Bis dahin: „Solo starten“.");
+                var path = p["path"]?.GetValue<string>() ?? throw new ArgumentException("path fehlt");
+                var store = p["store"]?.GetValue<string>() ?? "OTHER";
+                var args = p["args"]?.GetValue<string>() ?? "";
+                await GameLauncher.LaunchAsync(path, store, args,
+                    (i, step, st) => Emit("launch.step", new { i, step, state = st }),
+                    () => Emit("game.exited", new { }));
+                if (p["minimize"]?.GetValue<bool>() == true) _form.BeginInvoke(() => _form.WindowCommand("min"));
+                return null;
+            }
+
+            case "game.running":
+                return Installer.GameRunning();
+
             case "logs.export":
                 return await Task.Run(ExportLogs);
 
@@ -188,7 +244,7 @@ public sealed class HostBridge
                 var dir = kind switch
                 {
                     "logs" => Log.LogDir,
-                    "backups" => Path.Combine(Log.BaseDir, "backups"),
+                    "backups" => Installer.BackupRoot,
                     "game" => p["path"]?.GetValue<string>(),
                     _ => null,
                 };

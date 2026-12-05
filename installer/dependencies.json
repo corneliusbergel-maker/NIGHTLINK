@@ -1,7 +1,9 @@
 {
-  "$comment": "NIGHTLINK Abhaengigkeits- und Kompatibilitaets-Manifest. Der Launcher laedt die aktuelle Fassung aus dem GitHub-Repo und faellt auf die eingebettete zurueck. Pro Spielversion gibt es ein Kompatibilitaetsprofil mit passenden Framework-Versionen. Stand: 2026-12-01.",
+  "$comment": "NIGHTLINK Abhaengigkeits- und Kompatibilitaets-Manifest. Der Launcher laedt die aktuelle Fassung aus dem GitHub-Repo und faellt auf die eingebettete zurueck. Pro Spielversion gibt es ein Kompatibilitaetsprofil mit passenden Framework-Versionen. Stand: 2026-12-05. Der Launcher nimmt die Fassung mit der hoechsten revision (eingebettet, Cache oder GitHub).",
   "manifestVersion": 2,
-  "nightlinkVersion": "0.1.0-preview",
+  "revision": 3,
+  "updated": "2026-12-05",
+  "nightlinkVersion": "0.2.0-preview",
   "gameProfiles": [
     {
       "patch": "2.5",
@@ -111,7 +113,7 @@
       "reason": "RED4ext unterstuetzt die Xbox-/Microsoft-Store-PC-Version nicht (RED4ext Issue #159, 'not planned'). CET haengt davon ab."
     }
   ],
-  "$dependenciesNote": "'version' = Standard (neuestes Profil). Aeltere Profile setzen eigene Versionen in gameProfiles[].dependencies.",
+  "$dependenciesNote": "'version' = Standard (neuestes Profil). Aeltere Profile setzen eigene Versionen in gameProfiles[].dependencies. sha256: Pruefsumme des Release-ZIPs je Version (am 2026-12-05 gegen den GitHub-API-digest geprueft); fehlt sie, nutzt der Launcher den digest der GitHub-API. cleanup: Laufzeit-Caches, die beim Deinstallieren mit entfernt werden.",
   "dependencies": [
     {
       "id": "red4ext",
@@ -119,13 +121,21 @@
       "repo": "wopss/RED4ext",
       "version": "1.31.1",
       "license": "MIT",
-      "assetPattern": "^red4ext_.*\\.zip$",
+      "assetPattern": "^red4ext-[0-9][0-9.]*\\.zip$",
       "detect": [
         "red4ext/RED4ext.dll",
         "bin/x64/winmm.dll"
       ],
       "order": 1,
-      "versionFile": "red4ext/RED4ext.dll"
+      "versionFile": "red4ext/RED4ext.dll",
+      "tagPrefix": "v",
+      "sha256": {
+        "1.31.1": "ce10bda503fd48c8674ef3e517d635636a262c089055f189caabeb300eef7932",
+        "1.30.0": "3a72225c9d2c46c99f4a4159d952b9d24366357c2423eb7ea255c84e9e11c0b0"
+      },
+      "cleanup": [
+        "red4ext/logs/"
+      ]
     },
     {
       "id": "cet",
@@ -133,13 +143,18 @@
       "repo": "maximegmd/CyberEngineTweaks",
       "version": "1.38.1",
       "license": "GPL-3.0 (mit Ausnahme fuer Mods)",
-      "assetPattern": "^cet_.*\\.zip$",
+      "assetPattern": "^cet_[0-9][0-9._]*\\.zip$",
       "detect": [
-        "bin/x64/plugins/cyber_engine_tweaks.asi",
-        "bin/x64/plugins/cyber_engine_tweaks/"
+        "bin/x64/plugins/cyber_engine_tweaks.asi"
       ],
       "order": 2,
-      "versionFile": "bin/x64/plugins/cyber_engine_tweaks.asi"
+      "versionFile": "bin/x64/plugins/cyber_engine_tweaks.asi",
+      "tagPrefix": "v",
+      "sha256": {
+        "1.38.1": "2e52be4ed431fad787e64ecbf75db346b4224577d2b89894912bc3f159020e73",
+        "1.37.1": "1855017796a27f518199f5b7d7210ef1db7a5c5f0af468c68e04e6e666ad248c"
+      },
+      "cleanup": []
     },
     {
       "id": "redscript",
@@ -147,13 +162,20 @@
       "repo": "jac3km4/redscript",
       "version": "1.0.2",
       "license": "MIT",
-      "assetPattern": "^redscript-.*\\.zip$",
+      "assetPattern": "^redscript-v[0-9][0-9.]*-windows\\.zip$",
       "detect": [
         "engine/tools/scc.exe",
         "r6/config/cybercmd/scc.toml"
       ],
       "order": 3,
-      "versionFile": "engine/tools/scc.exe"
+      "versionFile": "engine/tools/scc.exe",
+      "tagPrefix": "v",
+      "sha256": {
+        "1.0.2": "c29604bb56bb7ee6799dc66b749b4f52d3688fa99574c41c1a0ab8ee955743c0"
+      },
+      "cleanup": [
+        "r6/cache/modded/"
+      ]
     },
     {
       "id": "codeware",
@@ -161,12 +183,18 @@
       "repo": "psiberx/cp2077-codeware",
       "version": "1.21.6",
       "license": "MIT",
-      "assetPattern": "^Codeware-.*\\.zip$",
+      "assetPattern": "^Codeware-[0-9][0-9.]*\\.zip$",
       "detect": [
         "red4ext/plugins/Codeware/Codeware.dll"
       ],
       "order": 4,
-      "versionFile": "red4ext/plugins/Codeware/Codeware.dll"
+      "versionFile": "red4ext/plugins/Codeware/Codeware.dll",
+      "tagPrefix": "v",
+      "sha256": {
+        "1.21.6": "dcbd70c75ea9c73c5e6ae9ff098762a3cce6308e6ad20f8e21b3055937029502",
+        "1.20.6": "7b55dcc0b569a652134aac493114c7e7e4bf1d6bd96b28fce0a62b60613ccff2"
+      },
+      "cleanup": []
     },
     {
       "id": "archivexl",
@@ -174,12 +202,18 @@
       "repo": "psiberx/cp2077-archive-xl",
       "version": "1.28.13",
       "license": "MIT",
-      "assetPattern": "^ArchiveXL-.*\\.zip$",
+      "assetPattern": "^ArchiveXL-[0-9][0-9.]*\\.zip$",
       "detect": [
         "red4ext/plugins/ArchiveXL/ArchiveXL.dll"
       ],
       "order": 5,
-      "versionFile": "red4ext/plugins/ArchiveXL/ArchiveXL.dll"
+      "versionFile": "red4ext/plugins/ArchiveXL/ArchiveXL.dll",
+      "tagPrefix": "v",
+      "sha256": {
+        "1.28.13": "6d646effc25d94228bdd7ac3df6de2c2c80a62d349196278717c7008041bbcbf",
+        "1.27.5": "ce10bb94ca20367975f2362c6a1d47e1e5dd14cd4380f456628f0a96ce1d0913"
+      },
+      "cleanup": []
     },
     {
       "id": "tweakxl",
@@ -187,13 +221,19 @@
       "repo": "psiberx/cp2077-tweak-xl",
       "version": "1.12.2",
       "license": "MIT",
-      "assetPattern": "^TweakXL-.*\\.zip$",
+      "assetPattern": "^TweakXL-[0-9][0-9.]*\\.zip$",
       "detect": [
         "red4ext/plugins/TweakXL/TweakXL.dll"
       ],
       "order": 6,
-      "versionFile": "red4ext/plugins/TweakXL/TweakXL.dll"
+      "versionFile": "red4ext/plugins/TweakXL/TweakXL.dll",
+      "tagPrefix": "v",
+      "sha256": {
+        "1.12.2": "b416a3d063823b347e933c30f7acafb1539813e9a36cce89d282f3b649705128",
+        "1.11.5": "a6e75e16bdb454d2025f8ec4f85e6eebfca56aa90db9e54f5681574f5b03f49f"
+      },
+      "cleanup": []
     }
   ],
-  "$todo": "assetPattern/detect-Pfade werden in Phase 2 gegen die echten Release-ZIPs geprueft (Phase 0 konnte die Release-Assets nicht herunterladen)."
+  "$verified": "2026-12-05: Asset-Namen und ZIP-Inhalte aller 11 Pakete (Profile 2.5 und 2.31) geprueft. Alle ZIPs sind auf den Spielordner ausgerichtet, detect-Pfade stimmen. scc.exe (redscript) hat keine Dateiversion: Version kommt aus dem NIGHTLINK-Installationsprotokoll."
 }

@@ -4,43 +4,69 @@ namespace Nightlink.Launcher;
 
 /// <summary>
 /// Liest, welche Abhängigkeiten in einer Installation vorhanden sind und in welcher Version.
-/// In v0.1.0 nur Anzeige; Installieren/Aktualisieren kommt mit v0.2 (Phase 2).
+/// Quelle der Version: Dateiversion der versionFile; fehlt sie (z. B. redscript scc.exe), das NIGHTLINK-Installationsprotokoll,
+/// aber nur, wenn die Datei noch dieselbe Prüfsumme hat wie bei der Installation.
 /// </summary>
 public static class ModStatus
 {
     public static ModState Read(string gameRoot, string? profilePatch = null)
     {
+        var m = Manifest.Current;
+        var state = InstallState.Load(gameRoot);
         var deps = new List<ModDep>();
-        foreach (var d in Manifest.Current.Dependencies.OrderBy(d => d.Order))
+        foreach (var d in m.Dependencies.OrderBy(d => d.Order))
         {
+            var targetVer = m.TargetFor(d.Id, profilePatch);
             var present = d.Detect.Any(rel => Exists(gameRoot, rel));
+            state.Deps.TryGetValue(d.Id, out var receipt);
             string? installed = null;
             string status;
             string? note = null;
-            if (!present)
+
+            // Von NIGHTLINK installiert, aber Dateien fehlen → defekt (Reparieren)
+            var missing = receipt?.Files.Count(f => !File.Exists(Path.Combine(gameRoot, f.Path.Replace('/', '\\')))) ?? 0;
+
+            if (!present && receipt is null)
             {
                 status = "missing";
+            }
+            else if (missing > 0)
+            {
+                status = "broken";
+                installed = receipt!.Version;
+                note = $"{missing} Datei(en) fehlen. „Reparieren“ lädt sie neu.";
             }
             else
             {
                 installed = d.VersionFile is null ? null : ReadVersion(Path.Combine(gameRoot, d.VersionFile.Replace('/', '\\')));
-                if (installed is null) { status = "unknown"; note = "Installiert, Version nicht lesbar"; }
-                else
+                if (installed is null && receipt is not null && d.VersionFile is not null && SameAsReceipt(gameRoot, d.VersionFile, receipt))
                 {
-                    var cur = GameValidator.ParseVer(installed);
-                    var target = GameValidator.ParseVer(Manifest.Current.TargetFor(d.Id, profilePatch));
-                    status = cur >= target ? "ok" : "outdated";
+                    installed = receipt.Version;
+                    note = "Version laut NIGHTLINK-Installationsprotokoll";
                 }
+                if (installed is null) { status = "unknown"; note = "Installiert, Version nicht lesbar"; }
+                else status = GameValidator.ParseVer(installed) >= GameValidator.ParseVer(targetVer) ? "ok" : "outdated";
             }
-            var targetVer = Manifest.Current.TargetFor(d.Id, profilePatch);
-            if (status == "ok" && installed is not null && GameValidator.ParseVer(installed) > GameValidator.ParseVer(targetVer) && profilePatch is not null && profilePatch != Manifest.Current.GameProfiles[0].Patch)
+
+            if (status == "ok" && installed is not null && GameValidator.ParseVer(installed) > GameValidator.ParseVer(targetVer) && profilePatch is not null && profilePatch != m.GameProfiles[0].Patch)
                 note = $"Neuer als im Profil {profilePatch} vorgesehen. Prüfen, ob diese Version Patch {profilePatch} noch unterstützt.";
+            if (receipt is null && present && status != "missing")
+                note ??= "Nicht von NIGHTLINK installiert";
             deps.Add(new ModDep(d.Id, d.Name, d.Repo, d.License, installed, targetVer, status, false, note));
         }
-        deps.Add(new ModDep("nightlink", "NIGHTLINK Core + Menu", "corneliusbergel-maker/NIGHTLINK", "MIT", null, "Phase 3", "missing", true, "Noch in Entwicklung"));
+        // Eigene Komponente: noch nicht installierbar → "planned" (zählt nicht als offene Aktion)
+        deps.Add(new ModDep("nightlink", "NIGHTLINK Core + Menu", "corneliusbergel-maker/NIGHTLINK", "MIT", null, "Phase 3", "planned", true, "Noch in Entwicklung, kommt mit Phase 3"));
 
         Log.Info("LAUNCHER", $"Mod-Status {gameRoot} (Profil {profilePatch ?? "Standard"}): " + string.Join(", ", deps.Select(x => $"{x.Id}={x.Status}({x.Installed ?? "-"})")));
-        return new ModState(deps, ListBackups(), ReadCetOverlayKey(gameRoot));
+        return new ModState(deps, Installer.ListBackups(gameRoot), ReadCetOverlayKey(gameRoot), m.Info);
+    }
+
+    private static bool SameAsReceipt(string root, string rel, Receipt r)
+    {
+        var entry = r.Files.FirstOrDefault(f => f.Path.Equals(rel, StringComparison.OrdinalIgnoreCase));
+        if (entry is null) return false;
+        try { return Installer.HashFile(Path.Combine(root, rel.Replace('/', '\\'))) == entry.Sha256; }
+        catch { return false; }
     }
 
     private static bool Exists(string root, string rel)
@@ -50,7 +76,7 @@ public static class ModStatus
     }
 
     /// <summary>Dateiversion als „Major.Minor.Build“ (ohne Revision), null wenn nicht vorhanden/leer.</summary>
-    private static string? ReadVersion(string file)
+    public static string? ReadVersion(string file)
     {
         try
         {
@@ -59,7 +85,7 @@ public static class ModStatus
             if (f.FileMajorPart == 0 && f.FileMinorPart == 0 && f.FileBuildPart == 0)
             {
                 // Manche Projekte setzen nur die Produktversion
-                var pv = f.ProductVersion?.Split('+', '-', ' ')[0];
+                var pv = f.ProductVersion?.TrimStart('v').Split('+', '-', ' ')[0];
                 return string.IsNullOrWhiteSpace(pv) ? null : pv;
             }
             return $"{f.FileMajorPart}.{f.FileMinorPart}.{f.FileBuildPart}";
@@ -67,32 +93,31 @@ public static class ModStatus
         catch { return null; }
     }
 
-    private static List<Backup> ListBackups()
-    {
-        var dir = Path.Combine(Log.BaseDir, "backups");
-        if (!Directory.Exists(dir)) return new();
-        return Directory.GetDirectories(dir).OrderByDescending(d => d).Select(d =>
-        {
-            var files = Directory.GetFiles(d, "*", SearchOption.AllDirectories);
-            return new Backup(Path.GetFileName(d), Directory.GetCreationTime(d).ToString("dd.MM.yyyy HH:mm"), "Backup", files.Length, files.Sum(f => new FileInfo(f).Length));
-        }).ToList();
-    }
-
-    /// <summary>Liest die CET-Overlay-Taste aus bindings.json (nur Anzeige).</summary>
+    /// <summary>Liest die CET-Overlay-Taste aus bindings.json (Anzeige).</summary>
     private static string ReadCetOverlayKey(string root)
     {
         try
         {
-            var f = Path.Combine(root, "bin", "x64", "plugins", "cyber_engine_tweaks", "bindings.json");
+            var f = Path.Combine(root, Installer.CetBindings.Replace('/', '\\'));
             if (!File.Exists(f)) return "nicht gesetzt";
             using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(f));
             if (doc.RootElement.TryGetProperty("cet", out var cet) && cet.TryGetProperty("overlay_key", out var k) && k.TryGetUInt64(out var code))
-            {
-                var vk = (int)(code >> 48);
-                return vk == 0 ? "nicht gesetzt" : ((Keys)vk).ToString();
-            }
+                return KeyName(code);
         }
         catch { /* ignorieren */ }
         return "unbekannt";
+    }
+
+    /// <summary>CET-Tastenkombination (4 × 16 Bit, erste Taste oben) als Text, z. B. „Home“ oder „ControlKey + F1“.</summary>
+    public static string KeyName(ulong code)
+    {
+        if (code == 0) return "nicht gesetzt";
+        var keys = new List<string>();
+        for (var shift = 48; shift >= 0; shift -= 16)
+        {
+            var vk = (int)((code >> shift) & 0xFFFF);
+            if (vk != 0) keys.Add(((Keys)vk).ToString());
+        }
+        return string.Join(" + ", keys);
     }
 }

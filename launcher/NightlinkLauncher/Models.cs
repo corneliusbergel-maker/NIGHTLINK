@@ -35,7 +35,9 @@ public sealed record ModDep(string Id, string Name, string Repo, string License,
 
 public sealed record Backup(string Id, string Created, string Label, int Files, long Size);
 
-public sealed record ModState(List<ModDep> Deps, List<Backup> Backups, string CetOverlayKey);
+public sealed record ModState(List<ModDep> Deps, List<Backup> Backups, string CetOverlayKey, string ManifestInfo = "");
+
+public sealed record LaunchStep(string Id, string Label, string Detail);
 
 public static class JsonOptions
 {
@@ -45,5 +47,12 @@ public static class JsonOptions
         DefaultIgnoreCondition = JsonIgnoreCondition.Never,
         WriteIndented = false,
         PropertyNameCaseInsensitive = true,
+    };
+
+    /// <summary>Für Dateien, die Menschen lesen sollen (Installationsprotokoll, backup.json).</summary>
+    public static readonly JsonSerializerOptions Indented = new(Default)
+    {
+        WriteIndented = true,
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 }

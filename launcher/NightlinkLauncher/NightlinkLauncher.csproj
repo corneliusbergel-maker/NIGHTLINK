@@ -10,8 +10,8 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>NIGHTLINK</AssemblyName>
     <RootNamespace>Nightlink.Launcher</RootNamespace>
-    <Version>0.1.0</Version>
-    <InformationalVersion>0.1.0-preview</InformationalVersion>
+    <Version>0.2.0</Version>
+    <InformationalVersion>0.2.0-preview</InformationalVersion>
     <Product>NIGHTLINK Launcher</Product>
     <Company>NIGHTLINK contributors</Company>
     <Description>NIGHTLINK – Koop-Mod-Launcher für Cyberpunk 2077 (inoffizielles Fan-Projekt)</Description>

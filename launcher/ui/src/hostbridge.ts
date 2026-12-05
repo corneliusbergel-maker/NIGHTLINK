@@ -1,10 +1,13 @@
 // HostBridge: echte Daten aus der NIGHTLINK.exe (C#, launcher/NightlinkLauncher/HostBridge.cs) über WebView2-Nachrichten.
-// v0.1.0 (Vorschau): echte Spielerkennung, PC-Suche, Pfadprüfung, Mod-Status, Logs.
-// Installieren, Lobby und Spielstart kommen in späteren Versionen → caps = false, die Screens zeigen das an.
+// v0.1.0: echte Spielerkennung, PC-Suche, Pfadprüfung, Mod-Status, Logs.
+// v0.2.0: Installieren/Aktualisieren/Reparieren aus GitHub-Releases, Backups, Deinstallieren, Solo-Spielstart, Manifest-Update.
+// Lobby/Multiplayer kommt mit Phase 4 → caps.lobby = false, die Screens zeigen das an.
 import type {
   Bridge, BridgeCaps, DetectionSource, Friend, GameInstall, Invite, LaunchStep, Lobby, LobbyEvent, LobbyOptions,
   LogLine, ModState, ScanOptions, ScanProgress, SystemCheck, InstallPhase,
 } from "./bridge";
+import { state, update } from "./state";
+import { toast } from "./toast";
 
 interface WebView {
   postMessage(msg: unknown): void;
@@ -25,7 +28,7 @@ export class NotAvailableError extends Error {}
 export class HostBridge implements Bridge {
   readonly isMock = false;
   readonly mode = "host" as const;
-  readonly caps: BridgeCaps = { realDetection: true, install: false, lobby: false, launch: false };
+  readonly caps: BridgeCaps = { realDetection: true, install: true, lobby: false, launch: true };
   version = "?";
   nativeDrag = false;
   private steamOnline = false;
@@ -46,6 +49,11 @@ export class HostBridge implements Bridge {
     // Fehler der Oberfläche ins Launcher-Log schreiben
     window.addEventListener("error", (e) => void this.call("log.write", { level: "ERROR", msg: `${e.message} @ ${e.filename}:${e.lineno}` }).catch(() => {}));
     window.addEventListener("unhandledrejection", (e) => void this.call("log.write", { level: "ERROR", msg: `Promise: ${String(e.reason)}` }).catch(() => {}));
+    // Spiel beendet → Start-Screen wieder freigeben
+    this.on("game.exited", () => {
+      update({ inGame: false });
+      toast("Spiel beendet", "Cyberpunk 2077 wurde geschlossen.", "info");
+    });
   }
 
   /** Einmalig vor dem ersten Rendern: Version, Steam-Status, bisherige Logs. */
@@ -110,16 +118,58 @@ export class HostBridge implements Bridge {
   getLogs() { return [...this.logs]; }
   onLog(cb: (l: LogLine) => void) { this.logCbs.add(cb); return () => { this.logCbs.delete(cb); }; }
   exportLogs() { return this.call<string>("logs.export"); }
-  openFolder(kind: "logs" | "backups" | "game") { void this.call("app.openFolder", { kind }); }
+  openFolder(kind: "logs" | "backups" | "game") { void this.call("app.openFolder", { kind, path: state.selectedInstall?.path ?? null }); }
   openUrl(url: string) { void this.call("app.openUrl", { url }); }
   window(cmd: "min" | "max" | "close" | "drag") { void this.call("window", { cmd }); }
 
-  // ---------------------------------------------------------------- noch nicht verfügbar (v0.1.0)
+  // ---------------------------------------------------------------- v0.2: Installieren, Backups, Spielstart
+  private install(): GameInstall {
+    const inst = state.selectedInstall;
+    if (!inst || !inst.supported) throw new Error("Zuerst unter „Spiel“ eine unterstützte Installation wählen.");
+    return inst;
+  }
+
+  async installDeps(ids: string[], onProgress: (id: string, phase: InstallPhase, pct: number, log: string) => void): Promise<void> {
+    const inst = this.install();
+    const off = this.on("install.progress", (d) => {
+      const p = d as { id: string; phase: InstallPhase; pct: number; log: string };
+      onProgress(p.id, p.phase, p.pct, p.log);
+    });
+    try { await this.call("mods.install", { path: inst.path, profile: inst.profile ?? null, ids }); }
+    finally { off(); }
+  }
+
+  /** Läuft eine Aktion mit Protokollzeilen (install.log) und meldet sie an onLog. */
+  private async withLog(onLog: ((l: string) => void) | undefined, method: string, params: unknown) {
+    const off = this.on("install.log", (d) => onLog?.((d as { log: string }).log));
+    try { await this.call(method, params); }
+    finally { off(); }
+  }
+  uninstallAll(onLog: (log: string) => void) { return this.withLog(onLog, "mods.uninstall", { path: this.install().path }); }
+  restoreBackup(id: string, onLog?: (log: string) => void) { return this.withLog(onLog, "backup.restore", { id }); }
+  async deleteBackup(id: string) { await this.call("backup.delete", { id }); }
+
+  async launch(withLobby: boolean, onStep: (i: number, step: LaunchStep, state: "run" | "ok" | "err") => void): Promise<void> {
+    const inst = this.install();
+    const off = this.on("launch.step", (d) => {
+      const s = d as { i: number; step: LaunchStep; state: "run" | "ok" | "err" };
+      onStep(s.i, s.step, s.state);
+    });
+    try {
+      await this.call("game.launch", {
+        path: inst.path, store: inst.store, withLobby,
+        args: state.settings.gameArgs, minimize: state.settings.minimizeOnLaunch,
+      });
+    } finally { off(); }
+  }
+
+  /** Manifest-Update aus dem GitHub-Repo (Einstellung „Manifest automatisch aktualisieren“). */
+  async refreshManifest(): Promise<{ changed: boolean; info: string }> {
+    return this.call<{ changed: boolean; info: string }>("manifest.refresh");
+  }
+
+  // ---------------------------------------------------------------- noch nicht verfügbar (Multiplayer: Phase 4)
   private na(what: string): never { throw new NotAvailableError(`${what} ist in dieser Vorschau-Version noch nicht verfügbar.`); }
-  async installDeps(_ids: string[], _p: (id: string, phase: InstallPhase, pct: number, log: string) => void): Promise<void> { this.na("Installieren"); }
-  async uninstallAll(_l: (log: string) => void): Promise<void> { this.na("Deinstallieren"); }
-  async restoreBackup(_id: string): Promise<void> { this.na("Backup wiederherstellen"); }
-  async deleteBackup(_id: string): Promise<void> { this.na("Backup löschen"); }
   async getFriends(): Promise<Friend[]> { return []; }
   async getInvites(): Promise<Invite[]> { return []; }
   async createLobby(_o: LobbyOptions): Promise<Lobby> { this.na("Multiplayer"); }
@@ -129,5 +179,4 @@ export class HostBridge implements Bridge {
   async leaveLobby(): Promise<void> { /* nichts zu tun */ }
   async updateLobby(_p: Partial<LobbyOptions>): Promise<void> { this.na("Multiplayer"); }
   onLobby(_cb: (e: LobbyEvent) => void) { /* keine Lobby-Ereignisse in v0.1.0 */ }
-  async launch(_w: boolean, _s: (i: number, step: LaunchStep, state: "run" | "ok" | "err") => void): Promise<void> { this.na("Spielstart"); }
 }
